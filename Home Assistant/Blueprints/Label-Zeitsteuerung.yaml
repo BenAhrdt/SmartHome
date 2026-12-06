@@ -339,15 +339,11 @@ trigger:
     id: schedule_tick
     minutes: "/1"
 
-  - platform: state
-    id: state_helper_on
-    entity_id: !input state_helper
-    to: "on"
-
-  - platform: state
-    id: state_helper_off
-    entity_id: !input state_helper
-    to: "off"
+  - platform: event
+    id: state_helper_changed
+    event_type: state_changed
+    event_data:
+      entity_id: !input state_helper
 
   - platform: state
     id: release_helper_changed
@@ -574,7 +570,10 @@ action:
       - alias: Zustand-Helfer eingeschaltet
         conditions:
           - condition: trigger
-            id: state_helper_on
+            id: state_helper_changed
+          - condition: state
+            entity_id: !input state_helper
+            state: "on"
         sequence:
           - repeat:
               for_each: "{{ label_entities(target_label_id) }}"
@@ -586,7 +585,10 @@ action:
       - alias: Zustand-Helfer ausgeschaltet
         conditions:
           - condition: trigger
-            id: state_helper_off
+            id: state_helper_changed
+          - condition: state
+            entity_id: !input state_helper
+            state: "off"
         sequence:
           - repeat:
               for_each: "{{ label_entities(target_label_id) }}"
