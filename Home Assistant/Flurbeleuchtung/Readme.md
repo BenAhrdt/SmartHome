@@ -17,7 +17,8 @@ Kalendereinträgen.
 - ein Home-Assistant-Bereich mit den zu schaltenden Lampen; dieser darf vom
   Bewegungsbereich abweichen
 - Putzfrau- und Kinder-Kalender
-- manueller Ruhemodus als `input_boolean`
+- Ruhemodus-Zustand als `input_boolean`; der Kinder-Kalender schaltet ihn
+  automatisch ein und aus, manuelle Übersteuerung bleibt möglich
 - Helligkeitssensor in Lux
 - Helligkeitsschwellwert als `input_number`
 - `aktiv`, `bypass` und zunächst `zustand` als `input_boolean`
@@ -26,5 +27,8 @@ Kalendereinträgen.
 
 Der Putzfrau-Kalender schaltet die Bereichsbeleuchtung während des aktiven
 Termins dauerhaft ein, ohne den Wert von `aktiv` zu verändern. Der
-Kinder-Kalender oder der manuelle Ruhemodus verwendet das frühere Zeitfenster.
-Start- und Endezeiten müssen jeweils am selben Tag liegen.
+Kinder-Kalender synchronisiert den Ruhemodus-Helfer. Der Blueprint verwendet
+anschließend ausschließlich den Zustand dieses Helfers, sodass er während
+eines aktiven Kalendereintrags manuell deaktiviert oder außerhalb des
+Kalenders manuell aktiviert werden kann. Start- und Endezeiten müssen jeweils
+am selben Tag liegen.

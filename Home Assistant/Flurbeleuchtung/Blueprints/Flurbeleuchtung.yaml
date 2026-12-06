@@ -4,8 +4,9 @@ blueprint:
     Schaltet die Beleuchtung eines Bereichs bei Bewegung, sofern die
     Automatikfreigaben, das Zeitfenster und der Helligkeitsschwellwert dies
     erlauben. Ein aktiver Putzfrau-Kalender hält die Beleuchtung an und
-    übersteuert die Bewegungslogik. Der Kind-Kalender kann zusammen mit einem
-    manuellen Ruhemodus das frühere Automatik-Zeitfenster auswählen.
+    übersteuert die Bewegungslogik. Der Kinder-Kalender synchronisiert den
+    Ruhemodus-Helfer; der Helfer bestimmt anschließend das aktive
+    Automatik-Zeitfenster.
   domain: automation
   author: home-assistant-automations
   homeassistant:
@@ -39,17 +40,21 @@ blueprint:
     children_calendar:
       name: Kinder-Kalender
       description: >-
-        Ein aktiver Eintrag wählt die frühere Automatik-Endezeit des
-        Ruhemodus.
+        Der Beginn eines Eintrags schaltet den Ruhemodus-Helfer ein, das Ende
+        schaltet ihn wieder aus. Ein aktiver Eintrag wird nach einem Neustart
+        ebenfalls übernommen.
       selector:
         entity:
           filter:
             - domain: calendar
 
     manual_quiet_mode:
-      name: Ruhemodus manuell
+      name: Ruhemodus-Zustand
       description: >-
-        Aktiviert die frühere Automatik-Endezeit unabhängig vom Kinder-Kalender.
+        input_boolean-Helfer für den aktuellen Ruhemodus. Der Kinder-Kalender
+        schaltet den Helfer beim Beginn ein und beim Ende aus. Der Helfer kann
+        jederzeit manuell übersteuert werden; der Blueprint prüft nur diesen
+        Helfer und nicht direkt den Kalender.
       selector:
         entity:
           filter:
@@ -190,6 +195,16 @@ trigger:
     entity_id: !input cleaning_calendar
     to: "off"
 
+  - platform: state
+    id: quiet_started
+    entity_id: !input children_calendar
+    to: "on"
+
+  - platform: state
+    id: quiet_ended
+    entity_id: !input children_calendar
+    to: "off"
+
   - platform: homeassistant
     id: homeassistant_started
     event: start
@@ -199,8 +214,7 @@ variables:
   enabled_entity: !input enabled
   bypass_entity: !input bypass
   state_gate_entity: !input state_gate
-  children_calendar_entity: !input children_calendar
-  manual_quiet_entity: !input manual_quiet_mode
+  quiet_mode_entity: !input manual_quiet_mode
   illuminance_entity: !input illuminance_sensor
   threshold_entity: !input illuminance_threshold
   normal_start_time_entity: !input normal_start_time
@@ -214,6 +228,37 @@ max: 10
 max_exceeded: silent
 
 action:
+  - choose:
+      - alias: Ruhemodus beginnt mit dem Kinder-Kalender
+        conditions:
+          - condition: trigger
+            id: quiet_started
+        sequence:
+          - service: input_boolean.turn_on
+            target:
+              entity_id: !input manual_quiet_mode
+
+      - alias: Ruhemodus endet mit dem Kinder-Kalender
+        conditions:
+          - condition: trigger
+            id: quiet_ended
+        sequence:
+          - service: input_boolean.turn_off
+            target:
+              entity_id: !input manual_quiet_mode
+
+      - alias: Home Assistant startet während des Kinder-Kalenders
+        conditions:
+          - condition: trigger
+            id: homeassistant_started
+          - condition: state
+            entity_id: !input children_calendar
+            state: "on"
+        sequence:
+          - service: input_boolean.turn_on
+            target:
+              entity_id: !input manual_quiet_mode
+
   - choose:
       - alias: Putzfrau-Kalender beginnt
         conditions:
@@ -282,8 +327,7 @@ action:
             state: "off"
           - condition: template
             value_template: >-
-              {% set quiet_mode = is_state(manual_quiet_entity, 'on')
-                or is_state(children_calendar_entity, 'on') %}
+              {% set quiet_mode = is_state(quiet_mode_entity, 'on') %}
               {% set start_entity = quiet_start_time_entity
                 if quiet_mode else normal_start_time_entity %}
               {% set cutoff_entity = quiet_end_time_entity
@@ -324,8 +368,7 @@ action:
               - conditions:
                   - condition: template
                     value_template: >-
-                      {% set quiet_mode = is_state(manual_quiet_entity, 'on')
-                        or is_state(children_calendar_entity, 'on') %}
+                      {% set quiet_mode = is_state(quiet_mode_entity, 'on') %}
                       {% set start_entity = quiet_start_time_entity
                         if quiet_mode else normal_start_time_entity %}
                       {% set cutoff_entity = quiet_end_time_entity
