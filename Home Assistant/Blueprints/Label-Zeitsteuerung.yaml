@@ -470,7 +470,11 @@ variables:
       (minimum_on_duration.get('minutes', 0) | int(0)) * 60 +
       (minimum_on_duration.get('seconds', 0) | int(0))
     ) %}
-    {% set derived_events = derived_astro_events | from_json %}
+    {% if derived_astro_events is mapping %}
+      {% set derived_events = derived_astro_events %}
+    {% else %}
+      {% set derived_events = derived_astro_events | from_json(default={}) %}
+    {% endif %}
     {% for scenario_list, direction in [(on_scenarios, 'on'), (off_scenarios, 'off')] %}
       {% for scenario in scenario_list | default([]) %}
         {% set due = false %}
