@@ -148,7 +148,7 @@ blueprint:
                   selector:
                     boolean:
                 trigger:
-                  label: Auslöser
+                  label: Auslöser (Zeit oder Versatz)
                   required: true
                   default:
                     active_choice: Feste Uhrzeit
@@ -161,132 +161,60 @@ blueprint:
                             time: {}
                         Sonnenaufgang:
                           selector:
-                            object:
-                              fields:
-                                offset:
-                                  label: Verschiebung
-                                  default:
-                                    hours: 0
-                                    minutes: 0
-                                    seconds: 0
-                                  selector:
-                                    duration:
-                                      mode: offset
-                                      enable_day: false
-                                      enable_second: true
-                                      enable_millisecond: false
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
                         Ende Sonnenaufgang:
                           selector:
-                            object:
-                              fields:
-                                offset:
-                                  label: Verschiebung
-                                  default:
-                                    hours: 0
-                                    minutes: 0
-                                    seconds: 0
-                                  selector:
-                                    duration:
-                                      mode: offset
-                                      enable_day: false
-                                      enable_second: true
-                                      enable_millisecond: false
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
                         Sonnenuntergang:
                           selector:
-                            object:
-                              fields:
-                                offset:
-                                  label: Verschiebung
-                                  default:
-                                    hours: 0
-                                    minutes: 0
-                                    seconds: 0
-                                  selector:
-                                    duration:
-                                      mode: offset
-                                      enable_day: false
-                                      enable_second: true
-                                      enable_millisecond: false
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
                         Beginn Sonnenuntergang:
                           selector:
-                            object:
-                              fields:
-                                offset:
-                                  label: Verschiebung
-                                  default:
-                                    hours: 0
-                                    minutes: 0
-                                    seconds: 0
-                                  selector:
-                                    duration:
-                                      mode: offset
-                                      enable_day: false
-                                      enable_second: true
-                                      enable_millisecond: false
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
                         Morgendämmerung (Dawn):
                           selector:
-                            object:
-                              fields:
-                                offset:
-                                  label: Verschiebung
-                                  default:
-                                    hours: 0
-                                    minutes: 0
-                                    seconds: 0
-                                  selector:
-                                    duration:
-                                      mode: offset
-                                      enable_day: false
-                                      enable_second: true
-                                      enable_millisecond: false
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
                         Abenddämmerung (Dusk):
                           selector:
-                            object:
-                              fields:
-                                offset:
-                                  label: Verschiebung
-                                  default:
-                                    hours: 0
-                                    minutes: 0
-                                    seconds: 0
-                                  selector:
-                                    duration:
-                                      mode: offset
-                                      enable_day: false
-                                      enable_second: true
-                                      enable_millisecond: false
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
                         Solarer Mittag:
                           selector:
-                            object:
-                              fields:
-                                offset:
-                                  label: Verschiebung
-                                  default:
-                                    hours: 0
-                                    minutes: 0
-                                    seconds: 0
-                                  selector:
-                                    duration:
-                                      mode: offset
-                                      enable_day: false
-                                      enable_second: true
-                                      enable_millisecond: false
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
                         Solare Mitternacht:
                           selector:
-                            object:
-                              fields:
-                                offset:
-                                  label: Verschiebung
-                                  default:
-                                    hours: 0
-                                    minutes: 0
-                                    seconds: 0
-                                  selector:
-                                    duration:
-                                      mode: offset
-                                      enable_day: false
-                                      enable_second: true
-                                      enable_millisecond: false
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
 
     off_schedule:
       name: Ausschaltbedingungen
@@ -319,7 +247,7 @@ blueprint:
                   selector:
                     boolean:
                 trigger:
-                  label: Auslöser
+                  label: Auslöser (Zeit oder Versatz)
                   required: true
                   default:
                     active_choice: Feste Uhrzeit
@@ -332,132 +260,60 @@ blueprint:
                             time: {}
                         Sonnenaufgang:
                           selector:
-                            object:
-                              fields:
-                                offset:
-                                  label: Verschiebung
-                                  default:
-                                    hours: 0
-                                    minutes: 0
-                                    seconds: 0
-                                  selector:
-                                    duration:
-                                      mode: offset
-                                      enable_day: false
-                                      enable_second: true
-                                      enable_millisecond: false
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
                         Ende Sonnenaufgang:
                           selector:
-                            object:
-                              fields:
-                                offset:
-                                  label: Verschiebung
-                                  default:
-                                    hours: 0
-                                    minutes: 0
-                                    seconds: 0
-                                  selector:
-                                    duration:
-                                      mode: offset
-                                      enable_day: false
-                                      enable_second: true
-                                      enable_millisecond: false
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
                         Sonnenuntergang:
                           selector:
-                            object:
-                              fields:
-                                offset:
-                                  label: Verschiebung
-                                  default:
-                                    hours: 0
-                                    minutes: 0
-                                    seconds: 0
-                                  selector:
-                                    duration:
-                                      mode: offset
-                                      enable_day: false
-                                      enable_second: true
-                                      enable_millisecond: false
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
                         Beginn Sonnenuntergang:
                           selector:
-                            object:
-                              fields:
-                                offset:
-                                  label: Verschiebung
-                                  default:
-                                    hours: 0
-                                    minutes: 0
-                                    seconds: 0
-                                  selector:
-                                    duration:
-                                      mode: offset
-                                      enable_day: false
-                                      enable_second: true
-                                      enable_millisecond: false
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
                         Morgendämmerung (Dawn):
                           selector:
-                            object:
-                              fields:
-                                offset:
-                                  label: Verschiebung
-                                  default:
-                                    hours: 0
-                                    minutes: 0
-                                    seconds: 0
-                                  selector:
-                                    duration:
-                                      mode: offset
-                                      enable_day: false
-                                      enable_second: true
-                                      enable_millisecond: false
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
                         Abenddämmerung (Dusk):
                           selector:
-                            object:
-                              fields:
-                                offset:
-                                  label: Verschiebung
-                                  default:
-                                    hours: 0
-                                    minutes: 0
-                                    seconds: 0
-                                  selector:
-                                    duration:
-                                      mode: offset
-                                      enable_day: false
-                                      enable_second: true
-                                      enable_millisecond: false
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
                         Solarer Mittag:
                           selector:
-                            object:
-                              fields:
-                                offset:
-                                  label: Verschiebung
-                                  default:
-                                    hours: 0
-                                    minutes: 0
-                                    seconds: 0
-                                  selector:
-                                    duration:
-                                      mode: offset
-                                      enable_day: false
-                                      enable_second: true
-                                      enable_millisecond: false
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
                         Solare Mitternacht:
                           selector:
-                            object:
-                              fields:
-                                offset:
-                                  label: Verschiebung
-                                  default:
-                                    hours: 0
-                                    minutes: 0
-                                    seconds: 0
-                                  selector:
-                                    duration:
-                                      mode: offset
-                                      enable_day: false
-                                      enable_second: true
-                                      enable_millisecond: false
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
 
 trigger:
   - platform: time_pattern
@@ -604,7 +460,8 @@ variables:
             }.get(active_choice, '') %}
             {% set scheduled_time = trigger.get('Feste Uhrzeit', '') | string %}
             {% set astro_config = trigger.get(active_choice, {}) or {} %}
-            {% set offset = astro_config.get('offset', {}) or {} %}
+            {% set offset = astro_config.get('offset', astro_config)
+              if astro_config is mapping else {} %}
           {% else %}
             {# Compatibility for scenarios created before the choose selector. #}
             {% set trigger_type = scenario.get('trigger_type', '') | string %}
