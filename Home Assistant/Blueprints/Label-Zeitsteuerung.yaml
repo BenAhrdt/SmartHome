@@ -88,6 +88,25 @@ blueprint:
       selector:
         boolean:
 
+    minimum_on_time:
+      name: Mindest-Einschaltzeit
+      description: >-
+        Verhindert eine automatische Einschaltung, wenn die nächste aktive
+        Ausschaltbedingung früher als diese Zeit eintritt. Beispiel: Bei
+        Einschalten um 05:00 Uhr und Sonnenaufgang um 05:09 Uhr wird gar nicht
+        eingeschaltet. 0 Sekunden deaktiviert diese Prüfung.
+      default:
+        minutes: 10
+      visible:
+        field: use_off_conditions
+        value: true
+      selector:
+        duration:
+          mode: positive
+          enable_day: false
+          enable_second: true
+          enable_millisecond: false
+
     date_window:
       name: Datumsfenster
       icon: mdi:calendar-range
@@ -159,6 +178,20 @@ blueprint:
                         Feste Uhrzeit:
                           selector:
                             time: {}
+                        Solare Mitternacht:
+                          selector:
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
+                        Morgendämmerung (Dawn):
+                          selector:
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
                         Sonnenaufgang:
                           selector:
                             duration:
@@ -173,7 +206,7 @@ blueprint:
                               enable_day: false
                               enable_second: true
                               enable_millisecond: false
-                        Sonnenuntergang:
+                        Solarer Mittag:
                           selector:
                             duration:
                               mode: offset
@@ -187,7 +220,7 @@ blueprint:
                               enable_day: false
                               enable_second: true
                               enable_millisecond: false
-                        Morgendämmerung (Dawn):
+                        Sonnenuntergang:
                           selector:
                             duration:
                               mode: offset
@@ -195,20 +228,6 @@ blueprint:
                               enable_second: true
                               enable_millisecond: false
                         Abenddämmerung (Dusk):
-                          selector:
-                            duration:
-                              mode: offset
-                              enable_day: false
-                              enable_second: true
-                              enable_millisecond: false
-                        Solarer Mittag:
-                          selector:
-                            duration:
-                              mode: offset
-                              enable_day: false
-                              enable_second: true
-                              enable_millisecond: false
-                        Solare Mitternacht:
                           selector:
                             duration:
                               mode: offset
@@ -258,6 +277,20 @@ blueprint:
                         Feste Uhrzeit:
                           selector:
                             time: {}
+                        Solare Mitternacht:
+                          selector:
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
+                        Morgendämmerung (Dawn):
+                          selector:
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
                         Sonnenaufgang:
                           selector:
                             duration:
@@ -272,7 +305,7 @@ blueprint:
                               enable_day: false
                               enable_second: true
                               enable_millisecond: false
-                        Sonnenuntergang:
+                        Solarer Mittag:
                           selector:
                             duration:
                               mode: offset
@@ -286,7 +319,7 @@ blueprint:
                               enable_day: false
                               enable_second: true
                               enable_millisecond: false
-                        Morgendämmerung (Dawn):
+                        Sonnenuntergang:
                           selector:
                             duration:
                               mode: offset
@@ -294,20 +327,6 @@ blueprint:
                               enable_second: true
                               enable_millisecond: false
                         Abenddämmerung (Dusk):
-                          selector:
-                            duration:
-                              mode: offset
-                              enable_day: false
-                              enable_second: true
-                              enable_millisecond: false
-                        Solarer Mittag:
-                          selector:
-                            duration:
-                              mode: offset
-                              enable_day: false
-                              enable_second: true
-                              enable_millisecond: false
-                        Solare Mitternacht:
                           selector:
                             duration:
                               mode: offset
@@ -344,6 +363,7 @@ variables:
   date_window_enabled: !input use_date_window
   on_conditions_enabled: !input use_on_conditions
   off_conditions_enabled: !input use_off_conditions
+  minimum_on_duration: !input minimum_on_time
   start_date_entity: !input start_date
   end_date_entity: !input end_date
   on_scenarios: !input on_scenarios
@@ -436,13 +456,22 @@ variables:
        (is_state(bypass_entity, 'on') or date_allowed | bool(false)) }}
 
   due_scenarios: >-
-    {% set ns = namespace(on=false, off=false) %}
+    {% set ns = namespace(on=false, off=false, next_off_timestamp=none) %}
     {% set now_value = now() %}
+    {% set now_timestamp = as_timestamp(now_value) %}
     {% set now_minute = now_value.strftime('%Y-%m-%d %H:%M') %}
+    {% set minimum_on_duration = minimum_on_duration or {} %}
+    {% set minimum_on_seconds = (
+      (minimum_on_duration.get('days', 0) | int(0)) * 86400 +
+      (minimum_on_duration.get('hours', 0) | int(0)) * 3600 +
+      (minimum_on_duration.get('minutes', 0) | int(0)) * 60 +
+      (minimum_on_duration.get('seconds', 0) | int(0))
+    ) %}
     {% set derived_events = derived_astro_events | from_json %}
     {% for scenario_list, direction in [(on_scenarios, 'on'), (off_scenarios, 'off')] %}
       {% for scenario in scenario_list | default([]) %}
         {% set due = false %}
+        {% set scheduled_timestamp = none %}
         {% if scenario.get('enabled', true) | bool(true) %}
           {% set trigger = scenario.get('trigger', {}) or {} %}
           {% if trigger %}
@@ -469,7 +498,10 @@ variables:
             {% set offset = scenario.get('offset', {}) or {} %}
           {% endif %}
           {% if trigger_type == 'time' %}
-            {% set due = scheduled_time[:5] == now_value.strftime('%H:%M') %}
+            {% if scheduled_time not in ['', 'unknown', 'unavailable'] %}
+              {% set scheduled_timestamp = as_timestamp(today_at(scheduled_time)) %}
+              {% set due = scheduled_time[:5] == now_value.strftime('%H:%M') %}
+            {% endif %}
           {% else %}
             {% set event_attribute = {
               'sunrise': 'next_rising',
@@ -498,8 +530,16 @@ variables:
                 {% endif %}
               {% endif %}
               {% set scheduled_time = event_time + timedelta(seconds=offset_seconds) %}
+              {% set scheduled_timestamp = as_timestamp(scheduled_time) %}
               {% set due = scheduled_time.strftime('%Y-%m-%d %H:%M') == now_minute %}
             {% endif %}
+          {% endif %}
+        {% endif %}
+        {% if direction == 'off' and scheduled_timestamp is not none and
+              scheduled_timestamp >= now_timestamp %}
+          {% if ns.next_off_timestamp is none or
+                scheduled_timestamp < ns.next_off_timestamp %}
+            {% set ns.next_off_timestamp = scheduled_timestamp %}
           {% endif %}
         {% endif %}
         {% if due %}
@@ -511,7 +551,12 @@ variables:
         {% endif %}
       {% endfor %}
     {% endfor %}
-    {{ {'on': ns.on, 'off': ns.off} }}
+    {% set on_allowed = not (
+      minimum_on_seconds > 0 and
+      ns.next_off_timestamp is not none and
+      ns.next_off_timestamp - now_timestamp < minimum_on_seconds
+    ) %}
+    {{ {'on': ns.on and on_allowed, 'off': ns.off} }}
 
 mode: queued
 max: 20

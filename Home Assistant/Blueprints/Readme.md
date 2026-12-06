@@ -15,6 +15,9 @@ Voraussetzung ist Home Assistant 2026.11 oder neuer.
 - `Datums-Bypass` übergeht nur das Datumsfenster.
 - Einschalt- und Ausschaltbedingungen können unabhängig voneinander komplett
   aktiviert oder deaktiviert werden.
+- Die Mindest-Einschaltzeit verhindert standardmäßig eine Einschaltung, wenn
+  die nächste aktive Ausschaltbedingung innerhalb von 10 Minuten liegt. Der
+  Wert kann geändert oder mit 0 Sekunden deaktiviert werden.
 - Wenn ein Bereich deaktiviert ist, bleiben manuelle Änderungen am
   Zustand-Helfer weiterhin wirksam.
 - Das Datumsfenster kann deaktiviert werden. Dann werden keine Datumshelfer
@@ -55,3 +58,6 @@ Zeilen angelegt:
 - Einschalten: Beginn Sonnenuntergang, kein Versatz
 - Ausschalten: Ende Sonnenaufgang, kein Versatz
 - Ausschalten: 23:59 Uhr
+
+Mit einer Mindest-Einschaltzeit von 10 Minuten wird um 05:00 Uhr nicht
+eingeschaltet, wenn „Ende Sonnenaufgang“ bereits um 05:09 Uhr eintritt.
