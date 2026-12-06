@@ -576,13 +576,19 @@ action:
                     value_template: >-
                       {{ trigger.to_state is not none and trigger.to_state.state == 'on' }}
                 sequence:
-                  - service: homeassistant.turn_on
-                    target:
-                      entity_id: "{{ label_entities(target_label_id) }}"
+                  - repeat:
+                      for_each: "{{ label_entities(target_label_id) }}"
+                      sequence:
+                        - service: homeassistant.turn_on
+                          target:
+                            entity_id: "{{ repeat.item }}"
             default:
-              - service: homeassistant.turn_off
-                target:
-                  entity_id: "{{ label_entities(target_label_id) }}"
+              - repeat:
+                  for_each: "{{ label_entities(target_label_id) }}"
+                  sequence:
+                    - service: homeassistant.turn_off
+                      target:
+                        entity_id: "{{ repeat.item }}"
 
       - alias: Freigabe entzogen
         conditions:
@@ -596,9 +602,12 @@ action:
           - service: homeassistant.turn_off
             target:
               entity_id: !input state_helper
-          - service: homeassistant.turn_off
-            target:
-              entity_id: "{{ label_entities(target_label_id) }}"
+          - repeat:
+              for_each: "{{ label_entities(target_label_id) }}"
+              sequence:
+                - service: homeassistant.turn_off
+                  target:
+                    entity_id: "{{ repeat.item }}"
 
       - alias: Datumsfenster endet
         conditions:
@@ -612,9 +621,12 @@ action:
           - service: homeassistant.turn_off
             target:
               entity_id: !input state_helper
-          - service: homeassistant.turn_off
-            target:
-              entity_id: "{{ label_entities(target_label_id) }}"
+          - repeat:
+              for_each: "{{ label_entities(target_label_id) }}"
+              sequence:
+                - service: homeassistant.turn_off
+                  target:
+                    entity_id: "{{ repeat.item }}"
 
       - alias: Home Assistant startet
         conditions:
@@ -631,21 +643,30 @@ action:
                   - service: homeassistant.turn_off
                     target:
                       entity_id: !input state_helper
-                  - service: homeassistant.turn_off
-                    target:
-                      entity_id: "{{ label_entities(target_label_id) }}"
+                  - repeat:
+                      for_each: "{{ label_entities(target_label_id) }}"
+                      sequence:
+                        - service: homeassistant.turn_off
+                          target:
+                            entity_id: "{{ repeat.item }}"
               - conditions:
                   - condition: state
                     entity_id: !input state_helper
                     state: "on"
                 sequence:
-                  - service: homeassistant.turn_on
-                    target:
-                      entity_id: "{{ label_entities(target_label_id) }}"
+                  - repeat:
+                      for_each: "{{ label_entities(target_label_id) }}"
+                      sequence:
+                        - service: homeassistant.turn_on
+                          target:
+                            entity_id: "{{ repeat.item }}"
             default:
-              - service: homeassistant.turn_off
-                target:
-                  entity_id: "{{ label_entities(target_label_id) }}"
+              - repeat:
+                  for_each: "{{ label_entities(target_label_id) }}"
+                  sequence:
+                    - service: homeassistant.turn_off
+                      target:
+                        entity_id: "{{ repeat.item }}"
 
   - if:
       - condition: trigger
@@ -659,9 +680,12 @@ action:
       - service: homeassistant.turn_on
         target:
           entity_id: !input state_helper
-      - service: homeassistant.turn_on
-        target:
-          entity_id: "{{ label_entities(target_label_id) }}"
+      - repeat:
+          for_each: "{{ label_entities(target_label_id) }}"
+          sequence:
+            - service: homeassistant.turn_on
+              target:
+                entity_id: "{{ repeat.item }}"
 
   - if:
       - condition: trigger
@@ -674,6 +698,9 @@ action:
       - service: homeassistant.turn_off
         target:
           entity_id: !input state_helper
-      - service: homeassistant.turn_off
-        target:
-          entity_id: "{{ label_entities(target_label_id) }}"
+      - repeat:
+          for_each: "{{ label_entities(target_label_id) }}"
+          sequence:
+            - service: homeassistant.turn_off
+              target:
+                entity_id: "{{ repeat.item }}"
