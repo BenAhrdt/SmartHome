@@ -358,6 +358,7 @@ trigger:
     event: start
 
 variables:
+  target_label_id: !input target_label
   active_entity: !input active_helper
   bypass_entity: !input bypass_helper
   date_window_enabled: !input use_date_window
@@ -577,11 +578,11 @@ action:
                 sequence:
                   - service: homeassistant.turn_on
                     target:
-                      label_id: !input target_label
+                      entity_id: "{{ label_entities(target_label_id) }}"
             default:
               - service: homeassistant.turn_off
                 target:
-                  label_id: !input target_label
+                  entity_id: "{{ label_entities(target_label_id) }}"
 
       - alias: Freigabe entzogen
         conditions:
@@ -597,7 +598,7 @@ action:
               entity_id: !input state_helper
           - service: homeassistant.turn_off
             target:
-              label_id: !input target_label
+              entity_id: "{{ label_entities(target_label_id) }}"
 
       - alias: Datumsfenster endet
         conditions:
@@ -613,7 +614,7 @@ action:
               entity_id: !input state_helper
           - service: homeassistant.turn_off
             target:
-              label_id: !input target_label
+              entity_id: "{{ label_entities(target_label_id) }}"
 
       - alias: Home Assistant startet
         conditions:
@@ -632,7 +633,7 @@ action:
                       entity_id: !input state_helper
                   - service: homeassistant.turn_off
                     target:
-                      label_id: !input target_label
+                      entity_id: "{{ label_entities(target_label_id) }}"
               - conditions:
                   - condition: state
                     entity_id: !input state_helper
@@ -640,11 +641,11 @@ action:
                 sequence:
                   - service: homeassistant.turn_on
                     target:
-                      label_id: !input target_label
+                      entity_id: "{{ label_entities(target_label_id) }}"
             default:
               - service: homeassistant.turn_off
                 target:
-                  label_id: !input target_label
+                  entity_id: "{{ label_entities(target_label_id) }}"
 
   - if:
       - condition: trigger
@@ -660,7 +661,7 @@ action:
           entity_id: !input state_helper
       - service: homeassistant.turn_on
         target:
-          label_id: !input target_label
+          entity_id: "{{ label_entities(target_label_id) }}"
 
   - if:
       - condition: trigger
@@ -675,4 +676,4 @@ action:
           entity_id: !input state_helper
       - service: homeassistant.turn_off
         target:
-          label_id: !input target_label
+          entity_id: "{{ label_entities(target_label_id) }}"
