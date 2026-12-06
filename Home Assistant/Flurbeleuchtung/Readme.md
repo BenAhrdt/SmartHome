@@ -14,15 +14,17 @@ Kalendereinträgen.
 ## Benötigte Eingaben
 
 - ein Home-Assistant-Bereich mit den relevanten Bewegungs-/Präsenzsensoren
-  und Lampen
+- ein Home-Assistant-Bereich mit den zu schaltenden Lampen; dieser darf vom
+  Bewegungsbereich abweichen
 - Putzfrau- und Kinder-Kalender
 - manueller Ruhemodus als `input_boolean`
 - Helligkeitssensor in Lux
 - Helligkeitsschwellwert als `input_number`
 - `aktiv`, `bypass` und zunächst `zustand` als `input_boolean`
-- Normal- und Ruhemodus-Endzeit als `input_datetime` mit Uhrzeit
+- Normal- und Ruhemodus-Start- und Endzeit als `input_datetime` mit Uhrzeit
 - ein dedizierter interner `input_boolean`-Bewegungsmarker
 
 Der Putzfrau-Kalender schaltet die Bereichsbeleuchtung während des aktiven
 Termins dauerhaft ein, ohne den Wert von `aktiv` zu verändern. Der
-Kinder-Kalender oder der manuelle Ruhemodus verwendet die frühere Endezeit.
+Kinder-Kalender oder der manuelle Ruhemodus verwendet das frühere Zeitfenster.
+Start- und Endezeiten müssen jeweils am selben Tag liegen.

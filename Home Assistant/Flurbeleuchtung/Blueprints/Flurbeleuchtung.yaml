@@ -2,20 +2,27 @@ blueprint:
   name: Flurbeleuchtung nach Bewegung und Helligkeit
   description: >-
     Schaltet die Beleuchtung eines Bereichs bei Bewegung, sofern die
-    Automatikfreigaben, die Zeitgrenze und der Helligkeitsschwellwert dies
+    Automatikfreigaben, das Zeitfenster und der Helligkeitsschwellwert dies
     erlauben. Ein aktiver Putzfrau-Kalender hält die Beleuchtung an und
     übersteuert die Bewegungslogik. Der Kind-Kalender kann zusammen mit einem
-    manuellen Ruhemodus die frühere Automatik-Endezeit auswählen.
+    manuellen Ruhemodus das frühere Automatik-Zeitfenster auswählen.
   domain: automation
   author: home-assistant-automations
   homeassistant:
     min_version: "2024.6.0"
   input:
     area:
-      name: Bereich
+      name: Bewegungsbereich
       description: >-
-        Bereich, in dem alle relevanten Bewegungs-/Präsenzsensoren liegen und
-        dessen Lampen geschaltet werden.
+        Bereich, in dem die relevanten Bewegungs-/Präsenzsensoren liegen.
+      selector:
+        area:
+
+    light_area:
+      name: Lichtbereich
+      description: >-
+        Bereich, dessen Lampen geschaltet werden. Dieser Bereich darf sich vom
+        Bewegungsbereich unterscheiden.
       selector:
         area:
 
@@ -98,11 +105,32 @@ blueprint:
           filter:
             - domain: input_boolean
 
+    normal_start_time:
+      name: Startzeit Normalmodus
+      description: >-
+        input_datetime-Helfer mit Uhrzeit. Bewegung darf im Normalmodus ab
+        dieser Uhrzeit schalten. Start- und Endezeit müssen am selben Tag
+        liegen.
+      selector:
+        entity:
+          filter:
+            - domain: input_datetime
+
     normal_end_time:
       name: Endezeit Normalmodus
       description: >-
         input_datetime-Helfer mit Uhrzeit. Bewegung darf im Normalmodus bis zu
-        dieser Uhrzeit schalten.
+        dieser Uhrzeit schalten. Die Endezeit muss nach der Startzeit liegen.
+      selector:
+        entity:
+          filter:
+            - domain: input_datetime
+
+    quiet_start_time:
+      name: Startzeit Ruhemodus
+      description: >-
+        input_datetime-Helfer mit Uhrzeit. Bewegung darf im Ruhemodus ab dieser
+        Uhrzeit schalten. Start- und Endezeit müssen am selben Tag liegen.
       selector:
         entity:
           filter:
@@ -112,7 +140,8 @@ blueprint:
       name: Endezeit Ruhemodus
       description: >-
         input_datetime-Helfer mit Uhrzeit. Bewegung darf im Ruhemodus nur bis
-        zu dieser früheren Uhrzeit schalten.
+        zu dieser früheren Uhrzeit schalten. Die Endezeit muss nach der
+        Startzeit liegen.
       selector:
         entity:
           filter:
@@ -130,13 +159,13 @@ blueprint:
             - domain: input_boolean
 
 trigger_variables:
-  selected_area: !input area
+  selected_motion_area: !input area
 
 trigger:
   - platform: template
     id: motion_detected
     value_template: >-
-      {% set sensors = expand(area_entities(selected_area))
+      {% set sensors = expand(area_entities(selected_motion_area))
         | selectattr('entity_id', 'match', '^binary_sensor\.')
         | selectattr('attributes.device_class', 'in', ['motion', 'occupancy', 'presence'])
         | list %}
@@ -145,7 +174,7 @@ trigger:
   - platform: template
     id: motion_cleared
     value_template: >-
-      {% set sensors = expand(area_entities(selected_area))
+      {% set sensors = expand(area_entities(selected_motion_area))
         | selectattr('entity_id', 'match', '^binary_sensor\.')
         | selectattr('attributes.device_class', 'in', ['motion', 'occupancy', 'presence'])
         | list %}
@@ -166,7 +195,7 @@ trigger:
     event: start
 
 variables:
-  selected_area: !input area
+  selected_motion_area: !input area
   enabled_entity: !input enabled
   bypass_entity: !input bypass
   state_gate_entity: !input state_gate
@@ -174,7 +203,9 @@ variables:
   manual_quiet_entity: !input manual_quiet_mode
   illuminance_entity: !input illuminance_sensor
   threshold_entity: !input illuminance_threshold
+  normal_start_time_entity: !input normal_start_time
   normal_end_time_entity: !input normal_end_time
+  quiet_start_time_entity: !input quiet_start_time
   quiet_end_time_entity: !input quiet_end_time
   motion_marker_entity: !input motion_activated_marker
 
@@ -191,7 +222,7 @@ action:
         sequence:
           - service: light.turn_on
             target:
-              area_id: !input area
+              area_id: !input light_area
           - service: input_boolean.turn_off
             target:
               entity_id: !input motion_activated_marker
@@ -206,7 +237,7 @@ action:
         sequence:
           - service: light.turn_on
             target:
-              area_id: !input area
+              area_id: !input light_area
           - service: input_boolean.turn_off
             target:
               entity_id: !input motion_activated_marker
@@ -218,7 +249,7 @@ action:
         sequence:
           - variables:
               motion_active: >-
-                {% set sensors = expand(area_entities(selected_area))
+                {% set sensors = expand(area_entities(selected_motion_area))
                   | selectattr('entity_id', 'match', '^binary_sensor\.')
                   | selectattr('attributes.device_class', 'in', ['motion', 'occupancy', 'presence'])
                   | list %}
@@ -230,14 +261,14 @@ action:
                 sequence:
                   - service: light.turn_on
                     target:
-                      area_id: !input area
+                      area_id: !input light_area
                   - service: input_boolean.turn_on
                     target:
                       entity_id: !input motion_activated_marker
             default:
               - service: light.turn_off
                 target:
-                  area_id: !input area
+                  area_id: !input light_area
               - service: input_boolean.turn_off
                 target:
                   entity_id: !input motion_activated_marker
@@ -253,17 +284,22 @@ action:
             value_template: >-
               {% set quiet_mode = is_state(manual_quiet_entity, 'on')
                 or is_state(children_calendar_entity, 'on') %}
+              {% set start_entity = quiet_start_time_entity
+                if quiet_mode else normal_start_time_entity %}
               {% set cutoff_entity = quiet_end_time_entity
                 if quiet_mode else normal_end_time_entity %}
+              {% set start = states(start_entity) %}
               {% set cutoff = states(cutoff_entity) %}
               {% set illuminance = states(illuminance_entity) %}
               {% set threshold = states(threshold_entity) %}
               {{ is_state(enabled_entity, 'on') and (
                 is_state(bypass_entity, 'on') or (
                   is_state(state_gate_entity, 'on') and
+                  start not in ['unknown', 'unavailable', ''] and
                   cutoff not in ['unknown', 'unavailable', ''] and
                   illuminance not in ['unknown', 'unavailable', ''] and
                   threshold not in ['unknown', 'unavailable', ''] and
+                  today_at(start) <= now() and
                   today_at(cutoff) >= now() and
                   illuminance | float(999999) <= threshold | float(-1)
                 )
@@ -271,7 +307,7 @@ action:
         sequence:
           - service: light.turn_on
             target:
-              area_id: !input area
+              area_id: !input light_area
           - service: input_boolean.turn_on
             target:
               entity_id: !input motion_activated_marker
@@ -288,16 +324,25 @@ action:
               - conditions:
                   - condition: template
                     value_template: >-
-                      {% set cutoff = states(normal_end_time_entity) %}
+                      {% set quiet_mode = is_state(manual_quiet_entity, 'on')
+                        or is_state(children_calendar_entity, 'on') %}
+                      {% set start_entity = quiet_start_time_entity
+                        if quiet_mode else normal_start_time_entity %}
+                      {% set cutoff_entity = quiet_end_time_entity
+                        if quiet_mode else normal_end_time_entity %}
+                      {% set start = states(start_entity) %}
+                      {% set cutoff = states(cutoff_entity) %}
                       {% set illuminance = states(illuminance_entity) %}
                       {% set threshold = states(threshold_entity) %}
                       {{ is_state(motion_marker_entity, 'on') or (
                         is_state(enabled_entity, 'on') and (
                           is_state(bypass_entity, 'on') or (
                             is_state(state_gate_entity, 'on') and
+                            start not in ['unknown', 'unavailable', ''] and
                             cutoff not in ['unknown', 'unavailable', ''] and
                             illuminance not in ['unknown', 'unavailable', ''] and
                             threshold not in ['unknown', 'unavailable', ''] and
+                            today_at(start) <= now() and
                             today_at(cutoff) >= now() and
                             illuminance | float(999999) <= threshold | float(-1)
                           )
@@ -306,7 +351,7 @@ action:
                 sequence:
                   - service: light.turn_off
                     target:
-                      area_id: !input area
+                      area_id: !input light_area
           - service: input_boolean.turn_off
             target:
               entity_id: !input motion_activated_marker
