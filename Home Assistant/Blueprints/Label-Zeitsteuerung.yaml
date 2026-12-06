@@ -589,20 +589,29 @@ variables:
         {% set due = false %}
         {% if scenario.get('enabled', true) | bool(true) %}
           {% set trigger = scenario.get('trigger', {}) or {} %}
-          {% set active_choice = trigger.get('active_choice', '') | string %}
-          {% set trigger_type = {
-            'Feste Uhrzeit': 'time',
-            'Sonnenaufgang': 'sunrise',
-            'Ende Sonnenaufgang': 'sunrise_end',
-            'Beginn Sonnenuntergang': 'sunset_start',
-            'Sonnenuntergang': 'sunset',
-            'Morgendämmerung (Dawn)': 'dawn',
-            'Abenddämmerung (Dusk)': 'dusk',
-            'Solarer Mittag': 'solar_noon',
-            'Solare Mitternacht': 'solar_midnight'
-          }.get(active_choice, '') %}
-          {% if trigger_type == 'time' %}
+          {% if trigger %}
+            {% set active_choice = trigger.get('active_choice', '') | string %}
+            {% set trigger_type = {
+              'Feste Uhrzeit': 'time',
+              'Sonnenaufgang': 'sunrise',
+              'Ende Sonnenaufgang': 'sunrise_end',
+              'Beginn Sonnenuntergang': 'sunset_start',
+              'Sonnenuntergang': 'sunset',
+              'Morgendämmerung (Dawn)': 'dawn',
+              'Abenddämmerung (Dusk)': 'dusk',
+              'Solarer Mittag': 'solar_noon',
+              'Solare Mitternacht': 'solar_midnight'
+            }.get(active_choice, '') %}
             {% set scheduled_time = trigger.get('Feste Uhrzeit', '') | string %}
+            {% set astro_config = trigger.get(active_choice, {}) or {} %}
+            {% set offset = astro_config.get('offset', {}) or {} %}
+          {% else %}
+            {# Compatibility for scenarios created before the choose selector. #}
+            {% set trigger_type = scenario.get('trigger_type', '') | string %}
+            {% set scheduled_time = scenario.get('time', '') | string %}
+            {% set offset = scenario.get('offset', {}) or {} %}
+          {% endif %}
+          {% if trigger_type == 'time' %}
             {% set due = scheduled_time[:5] == now_value.strftime('%H:%M') %}
           {% else %}
             {% set event_attribute = {
@@ -615,8 +624,6 @@ variables:
             }.get(trigger_type) %}
             {% set next_event = state_attr('sun.sun', event_attribute)
               if event_attribute else derived_events.get(trigger_type) %}
-            {% set astro_config = trigger.get(active_choice, {}) or {} %}
-            {% set offset = astro_config.get('offset', {}) or {} %}
             {% set days = offset.get('days', 0) | int(0) %}
             {% set hours = offset.get('hours', 0) | int(0) %}
             {% set minutes = offset.get('minutes', 0) | int(0) %}
