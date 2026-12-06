@@ -39,14 +39,19 @@ Es reicht also beispielsweise Sonnenuntergang **oder** 05:00 Uhr, um den
 Zustand einzuschalten. Die Hauptfreigabe und das Datumsfenster sind zusätzliche
 Voraussetzungen für automatische Einschaltungen.
 
-Unterstützte Astro-Zeitpunkte sind Sonnenaufgang, Sonnenuntergang,
-Morgendämmerung (Dawn), Abenddämmerung (Dusk), solarer Mittag und solare
-Mitternacht. Verschiebungen können vor, genau zu oder nach dem Ereignis liegen.
+Unterstützte Astro-Zeitpunkte sind Sonnenaufgang, Ende Sonnenaufgang, Beginn
+Sonnenuntergang, Sonnenuntergang, Morgendämmerung (Dawn), Abenddämmerung
+(Dusk), solarer Mittag und solare Mitternacht. „Ende Sonnenaufgang“ und
+„Beginn Sonnenuntergang“ entsprechen dabei den zusätzlichen ioBroker-/SunCalc-
+Ereignissen `sunriseEnd` und `sunsetStart`; sie werden in Home Assistant aus
+der Sonnenhöhe berechnet. „Sonnenaufgang“ bezeichnet den Beginn, „Sonnenuntergang“
+das Ende des jeweiligen Ereignisses. Verschiebungen können vor, genau zu oder
+nach dem Ereignis liegen.
 
 Für die ursprüngliche Weihnachtsbeleuchtungslogik werden beispielsweise diese
 Zeilen angelegt:
 
 - Einschalten: 05:00 Uhr
-- Einschalten: Sonnenuntergang, kein Versatz
-- Ausschalten: Sonnenaufgang, kein Versatz
+- Einschalten: Beginn Sonnenuntergang, kein Versatz
+- Ausschalten: Ende Sonnenaufgang, kein Versatz
 - Ausschalten: 23:59 Uhr

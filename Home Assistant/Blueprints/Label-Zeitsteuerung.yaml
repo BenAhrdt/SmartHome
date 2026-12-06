@@ -7,18 +7,21 @@ blueprint:
     werden nur die passenden Eingabefelder angezeigt. Eine Änderung des
     Zustand-Helfers schaltet alle Entitäten mit dem gewählten Label.
 
-    Die verfügbaren Astro-Zeitpunkte sind Sonnenaufgang, Sonnenuntergang,
-    Dawn, Dusk, solarer Mittag und solare Mitternacht. Mehrere Einträge
-    innerhalb einer Liste werden als ODER behandelt.
+    Die verfügbaren Astro-Zeitpunkte sind Sonnenaufgang, Ende Sonnenaufgang,
+    Beginn Sonnenuntergang, Sonnenuntergang, Dawn, Dusk, solarer Mittag und
+    solare Mitternacht. Mehrere Einträge innerhalb einer Liste werden als ODER
+    behandelt. Dabei entspricht Sonnenaufgang dem Beginn und Sonnenuntergang
+    dem Ende des jeweiligen Ereignisses.
   domain: automation
   author: home-assistant-automations
   homeassistant:
     min_version: "2026.11.0"
   input:
     target_label:
-      name: Ziel-Label
+      name: Ziel-Label (Pflichtfeld)
       description: >-
         Label der Entitäten, die durch den Zustand-Helfer geschaltet werden.
+        Dieses Feld muss ausgewählt sein.
         Die Entitäten können unterschiedlichen Domains angehören, sofern sie
         homeassistant.turn_on und homeassistant.turn_off unterstützen.
       selector:
@@ -172,7 +175,39 @@ blueprint:
                                       enable_day: false
                                       enable_second: true
                                       enable_millisecond: false
+                        Ende Sonnenaufgang:
+                          selector:
+                            object:
+                              fields:
+                                offset:
+                                  label: Verschiebung
+                                  default:
+                                    hours: 0
+                                    minutes: 0
+                                    seconds: 0
+                                  selector:
+                                    duration:
+                                      mode: offset
+                                      enable_day: false
+                                      enable_second: true
+                                      enable_millisecond: false
                         Sonnenuntergang:
+                          selector:
+                            object:
+                              fields:
+                                offset:
+                                  label: Verschiebung
+                                  default:
+                                    hours: 0
+                                    minutes: 0
+                                    seconds: 0
+                                  selector:
+                                    duration:
+                                      mode: offset
+                                      enable_day: false
+                                      enable_second: true
+                                      enable_millisecond: false
+                        Beginn Sonnenuntergang:
                           selector:
                             object:
                               fields:
@@ -311,7 +346,39 @@ blueprint:
                                       enable_day: false
                                       enable_second: true
                                       enable_millisecond: false
+                        Ende Sonnenaufgang:
+                          selector:
+                            object:
+                              fields:
+                                offset:
+                                  label: Verschiebung
+                                  default:
+                                    hours: 0
+                                    minutes: 0
+                                    seconds: 0
+                                  selector:
+                                    duration:
+                                      mode: offset
+                                      enable_day: false
+                                      enable_second: true
+                                      enable_millisecond: false
                         Sonnenuntergang:
+                          selector:
+                            object:
+                              fields:
+                                offset:
+                                  label: Verschiebung
+                                  default:
+                                    hours: 0
+                                    minutes: 0
+                                    seconds: 0
+                                  selector:
+                                    duration:
+                                      mode: offset
+                                      enable_day: false
+                                      enable_second: true
+                                      enable_millisecond: false
+                        Beginn Sonnenuntergang:
                           selector:
                             object:
                               fields:
@@ -426,6 +493,66 @@ variables:
   on_scenarios: !input on_scenarios
   off_scenarios: !input off_scenarios
 
+  derived_astro_events: >-
+    {% set rad = pi / 180 %}
+    {% set day_seconds = 86400 %}
+    {% set julian_1970 = 2440588 %}
+    {% set julian_2000 = 2451545 %}
+    {% set julian_offset = 0.0009 %}
+    {% set obliquity = rad * 23.4397 %}
+    {% set latitude = state_attr('zone.home', 'latitude') | float(0) %}
+    {% set longitude = state_attr('zone.home', 'longitude') | float(0) %}
+    {% set longitude_west = rad * -longitude %}
+    {% set latitude_rad = rad * latitude %}
+    {% set now_timestamp = as_timestamp(now()) %}
+    {% set day_start_timestamp = as_timestamp(today_at('00:00:00')) %}
+
+    {% macro event_for_day(day_timestamp, altitude, rising) -%}
+      {% set days = day_timestamp / day_seconds + julian_1970 - 0.5 - julian_2000 %}
+      {% set cycle = (days - julian_offset - longitude_west / (2 * pi)) | round(0) | int %}
+      {% set approx_noon = julian_offset + longitude_west / (2 * pi) + cycle %}
+      {% set mean_anomaly = rad * (357.5291 + 0.98560028 * approx_noon) %}
+      {% set ecliptic_longitude = mean_anomaly + rad * (
+        1.9148 * sin(mean_anomaly) +
+        0.02 * sin(2 * mean_anomaly) +
+        0.0003 * sin(3 * mean_anomaly)
+      ) + rad * 102.9372 + pi %}
+      {% set declination = asin(sin(0) * cos(obliquity) +
+        cos(0) * sin(obliquity) * sin(ecliptic_longitude)) %}
+      {% set altitude_rad = rad * altitude %}
+      {% set hour_angle_cosine = (
+        sin(altitude_rad) - sin(latitude_rad) * sin(declination)
+      ) / (cos(latitude_rad) * cos(declination)) %}
+      {% if hour_angle_cosine < -1 or hour_angle_cosine > 1 %}
+        -1
+      {% else %}
+        {% set hour_angle = acos(hour_angle_cosine) %}
+        {% set approx_transit = julian_offset + (
+          (-hour_angle if rising else hour_angle) + longitude_west
+        ) / (2 * pi) + cycle %}
+        {% set julian_event = julian_2000 + approx_transit +
+          0.0053 * sin(mean_anomaly) - 0.0069 * sin(2 * ecliptic_longitude) %}
+        {{ (julian_event + 0.5 - julian_1970) * day_seconds }}
+      {% endif %}
+    {%- endmacro %}
+
+    {% macro next_event(altitude, rising) -%}
+      {% set today_event = event_for_day(
+        day_start_timestamp, altitude, rising
+      ) | trim | float(-1) %}
+      {% set tomorrow_event = event_for_day(
+        day_start_timestamp + day_seconds, altitude, rising
+      ) | trim | float(-1) %}
+      {{ (today_event if today_event > now_timestamp else tomorrow_event) }}
+    {%- endmacro %}
+
+    {% set sunrise_end = next_event(-0.3, true) | trim | float(-1) %}
+    {% set sunset_start = next_event(-0.3, false) | trim | float(-1) %}
+    {{ {
+      'sunrise_end': sunrise_end if sunrise_end > 0 else none,
+      'sunset_start': sunset_start if sunset_start > 0 else none
+    } | to_json }}
+
   date_allowed: >-
     {% if not date_window_enabled %}
       true
@@ -456,6 +583,7 @@ variables:
     {% set ns = namespace(on=false, off=false) %}
     {% set now_value = now() %}
     {% set now_minute = now_value.strftime('%Y-%m-%d %H:%M') %}
+    {% set derived_events = derived_astro_events | from_json %}
     {% for scenario_list, direction in [(on_scenarios, 'on'), (off_scenarios, 'off')] %}
       {% for scenario in scenario_list | default([]) %}
         {% set due = false %}
@@ -465,6 +593,8 @@ variables:
           {% set trigger_type = {
             'Feste Uhrzeit': 'time',
             'Sonnenaufgang': 'sunrise',
+            'Ende Sonnenaufgang': 'sunrise_end',
+            'Beginn Sonnenuntergang': 'sunset_start',
             'Sonnenuntergang': 'sunset',
             'Morgendämmerung (Dawn)': 'dawn',
             'Abenddämmerung (Dusk)': 'dusk',
@@ -484,7 +614,7 @@ variables:
               'solar_midnight': 'next_midnight'
             }.get(trigger_type) %}
             {% set next_event = state_attr('sun.sun', event_attribute)
-              if event_attribute else none %}
+              if event_attribute else derived_events.get(trigger_type) %}
             {% set astro_config = trigger.get(active_choice, {}) or {} %}
             {% set offset = astro_config.get('offset', {}) or {} %}
             {% set days = offset.get('days', 0) | int(0) %}
