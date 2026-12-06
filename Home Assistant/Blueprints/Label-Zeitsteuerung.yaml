@@ -340,8 +340,14 @@ trigger:
     minutes: "/1"
 
   - platform: state
-    id: state_helper_changed
+    id: state_helper_on
     entity_id: !input state_helper
+    to: "on"
+
+  - platform: state
+    id: state_helper_off
+    entity_id: !input state_helper
+    to: "off"
 
   - platform: state
     id: release_helper_changed
@@ -565,30 +571,29 @@ max_exceeded: silent
 
 action:
   - choose:
-      - alias: Zustand-Helfer auf die Label-Entitäten übertragen
+      - alias: Zustand-Helfer eingeschaltet
         conditions:
           - condition: trigger
-            id: state_helper_changed
+            id: state_helper_on
         sequence:
-          - choose:
-              - conditions:
-                  - condition: template
-                    value_template: >-
-                      {{ trigger.to_state is not none and trigger.to_state.state == 'on' }}
-                sequence:
-                  - repeat:
-                      for_each: "{{ label_entities(target_label_id) }}"
-                      sequence:
-                        - service: homeassistant.turn_on
-                          target:
-                            entity_id: "{{ repeat.item }}"
-            default:
-              - repeat:
-                  for_each: "{{ label_entities(target_label_id) }}"
-                  sequence:
-                    - service: homeassistant.turn_off
-                      target:
-                        entity_id: "{{ repeat.item }}"
+          - repeat:
+              for_each: "{{ label_entities(target_label_id) }}"
+              sequence:
+                - service: homeassistant.turn_on
+                  target:
+                    entity_id: "{{ repeat.item }}"
+
+      - alias: Zustand-Helfer ausgeschaltet
+        conditions:
+          - condition: trigger
+            id: state_helper_off
+        sequence:
+          - repeat:
+              for_each: "{{ label_entities(target_label_id) }}"
+              sequence:
+                - service: homeassistant.turn_off
+                  target:
+                    entity_id: "{{ repeat.item }}"
 
       - alias: Freigabe entzogen
         conditions:
