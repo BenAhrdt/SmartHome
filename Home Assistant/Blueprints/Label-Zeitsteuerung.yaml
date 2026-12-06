@@ -1,21 +1,18 @@
 blueprint:
-  name: Label-Zeitsteuerung mit Freigabe und Datumsfenster
+  name: Label-Zeitsteuerung mit wiederholbaren Szenarien
   description: >-
-    Schaltet einen Zustand-Helfer nach konfigurierbaren Uhrzeit- und
-    Sonnenbedingungen. Eine Änderung des Zustand-Helfers schaltet alle
-    Entitäten mit dem gewählten Label. Die Einschaltbedingungen werden nur
-    ausgeführt, wenn die Hauptfreigabe aktiv ist und – falls eingeschaltet –
-    das jährlich wiederkehrende Datumsfenster gilt. Ausschaltbedingungen
-    schalten immer aus, wenn der Ausschaltbereich aktiviert ist.
+    Schaltet einen Zustand-Helfer nach beliebig vielen wiederholbaren
+    Einschalt- und Ausschaltbedingungen. Jede Bedingung kann eine feste
+    Uhrzeit oder eine Astro-Funktion mit Verschiebung sein. Eine Änderung des
+    Zustand-Helfers schaltet alle Entitäten mit dem gewählten Label.
 
-    Der Morgenmodus "späterer Zeitpunkt" kombiniert eine feste Uhrzeit mit
-    einem Sonnenaufgangs-Offset. Dadurch wird beispielsweise entweder um
-    05:00 Uhr oder 10 Minuten vor Sonnenaufgang eingeschaltet – je nachdem,
-    welcher Zeitpunkt später liegt.
+    Die verfügbaren Astro-Zeitpunkte sind Sonnenaufgang, Sonnenuntergang,
+    Dawn, Dusk, solarer Mittag und solare Mitternacht. Mehrere Einträge
+    innerhalb einer Liste werden als ODER behandelt.
   domain: automation
   author: home-assistant-automations
   homeassistant:
-    min_version: "2024.6.0"
+    min_version: "2024.10.0"
   input:
     target_label:
       name: Ziel-Label
@@ -50,7 +47,7 @@ blueprint:
       name: Datums-Bypass
       description: >-
         Übergeht das Datumsfenster, aber nicht die Hauptfreigabe und nicht die
-        konfigurierten Schaltzeiten.
+        konfigurierten Einschaltbedingungen.
       selector:
         entity:
           filter:
@@ -70,8 +67,8 @@ blueprint:
     use_on_conditions:
       name: Automatische Einschaltbedingungen verwenden
       description: >-
-        Wenn deaktiviert, führt der Blueprint keine automatische
-        Einschaltaktion aus. Der Zustand-Helfer kann weiterhin manuell
+        Wenn deaktiviert oder wenn die Liste leer ist, gibt es keine
+        automatische Einschaltung. Der Zustand-Helfer kann weiterhin manuell
         geändert werden und schaltet das Label.
       default: true
       selector:
@@ -80,8 +77,8 @@ blueprint:
     use_off_conditions:
       name: Automatische Ausschaltbedingungen verwenden
       description: >-
-        Wenn deaktiviert, führt der Blueprint keine automatische
-        Ausschaltaktion aus. Der Zustand-Helfer kann weiterhin manuell
+        Wenn deaktiviert oder wenn die Liste leer ist, gibt es keine
+        automatische Ausschaltung. Der Zustand-Helfer kann weiterhin manuell
         geändert werden und schaltet das Label.
       default: true
       selector:
@@ -117,212 +114,153 @@ blueprint:
                 - domain: input_datetime
 
     on_schedule:
-      name: Einschalten
+      name: Einschaltbedingungen
       icon: mdi:power-on
       visible:
         field: use_on_conditions
         value: true
       input:
-        morning_mode:
-          name: Morgenmodus
+        on_scenarios:
+          name: Einschalt-Szenarien
           description: >-
-            Feste Uhrzeit schaltet immer zu dieser Uhrzeit. Sonnenaufgang mit
-            Offset schaltet nur relativ zum Sonnenaufgang. Der spätere
-            Zeitpunkt verwendet beide Angaben und schaltet nicht vor der
-            festen Uhrzeit. Die Variante "feste Uhrzeit mit
-            Sonnenaufgangsprüfung" entspricht dem ursprünglichen Script:
-            Zur festen Uhrzeit wird nur eingeschaltet, wenn der
-            Sonnenaufgang noch ausreichend weit entfernt ist.
-          default: fixed_time
+            Beliebig viele Szenarien hinzufügen. Alle aktiven Einträge werden
+            als ODER behandelt. Bei einer festen Uhrzeit wird das Feld
+            "Uhrzeit" verwendet; bei einer Astro-Funktion werden Astro-Zeitpunkt
+            und Verschiebung verwendet.
+          default: []
           selector:
-            select:
-              options:
-                - disabled
-                - fixed_time
-                - sunrise_offset
-                - fixed_time_or_sunrise_offset
-                - fixed_time_if_sunrise_is_later
-
-        morning_time:
-          name: Früheste Morgenzeit
-          description: >-
-            Feste Uhrzeit für den Morgenmodus. Im Modus "späterer Zeitpunkt"
-            ist dies die untere Grenze.
-          default: "05:00:00"
-          visible:
-            field: morning_mode
-            operator: in
-            value:
-              - fixed_time
-              - fixed_time_or_sunrise_offset
-              - fixed_time_if_sunrise_is_later
-          selector:
-            time:
-
-        morning_sunrise_minimum_remaining:
-          name: Mindestrestzeit bis Sonnenaufgang
-          description: >-
-            Im Modus "feste Uhrzeit mit Sonnenaufgangsprüfung" wird zur
-            Morgenzeit nur eingeschaltet, wenn der nächste Sonnenaufgang noch
-            mindestens so weit entfernt ist. Zehn Minuten bilden die Prüfung
-            aus dem ursprünglichen Script ab.
-          default:
-            hours: 0
-            minutes: 10
-            seconds: 0
-          visible:
-            field: morning_mode
-            value: fixed_time_if_sunrise_is_later
-          selector:
-            duration:
-              mode: positive
-              enable_day: false
-              enable_second: true
-              enable_millisecond: false
-
-        morning_sunrise_offset:
-          name: Sonnenaufgangs-Offset am Morgen
-          description: >-
-            Typischer Wert für 10 Minuten vor Sonnenaufgang: "Vor" und 10
-            Minuten auswählen. Wird nur in den beiden sonnenabhängigen
-            Morgenmodi verwendet.
-          default:
-            hours: 0
-            minutes: -10
-            seconds: 0
-          visible:
-            field: morning_mode
-            operator: in
-            value:
-              - sunrise_offset
-              - fixed_time_or_sunrise_offset
-          selector:
-            duration:
-              mode: offset
-              enable_day: false
-              enable_second: true
-              enable_millisecond: false
-
-        on_at_sunset:
-          name: Zusätzlich bei Sonnenuntergang einschalten
-          description: >-
-            Aktiviert einen weiteren Einschalttrigger bei Sonnenuntergang.
-          default: true
-          selector:
-            boolean:
-
-        on_sunset_offset:
-          name: Offset zum Sonnenuntergang
-          description: >-
-            Beispielsweise "Vor" und 10 Minuten für zehn Minuten vor
-            Sonnenuntergang.
-          default:
-            hours: 0
-            minutes: 0
-            seconds: 0
-          selector:
-            duration:
-              mode: offset
-              enable_day: false
-              enable_second: true
-              enable_millisecond: false
+            object:
+              multiple: true
+              label_field: name
+              fields:
+                name:
+                  label: Bezeichnung
+                  required: false
+                  selector:
+                    text: {}
+                enabled:
+                  label: Aktiv
+                  required: false
+                  default: true
+                  selector:
+                    boolean:
+                trigger_type:
+                  label: Auslöser
+                  required: true
+                  selector:
+                    select:
+                      mode: dropdown
+                      options:
+                        - label: Feste Uhrzeit
+                          value: time
+                        - label: Sonnenaufgang
+                          value: sunrise
+                        - label: Sonnenuntergang
+                          value: sunset
+                        - label: Morgendämmerung (Dawn)
+                          value: dawn
+                        - label: Abenddämmerung (Dusk)
+                          value: dusk
+                        - label: Solarer Mittag
+                          value: solar_noon
+                        - label: Solare Mitternacht
+                          value: solar_midnight
+                time:
+                  label: Uhrzeit bei fester Zeit
+                  required: false
+                  default: "05:00:00"
+                  selector:
+                    time: {}
+                offset:
+                  label: Verschiebung bei Astro-Funktion
+                  required: false
+                  default:
+                    hours: 0
+                    minutes: 0
+                    seconds: 0
+                  selector:
+                    duration:
+                      mode: offset
+                      enable_day: false
+                      enable_second: true
+                      enable_millisecond: false
 
     off_schedule:
-      name: Ausschalten
+      name: Ausschaltbedingungen
       icon: mdi:power-off
       visible:
         field: use_off_conditions
         value: true
       input:
-        off_at_time:
-          name: Zu fester Uhrzeit ausschalten
-          default: true
-          selector:
-            boolean:
-
-        off_time:
-          name: Feste Ausschaltzeit
-          description: Beispielsweise 23:59:00.
-          default: "23:59:00"
-          selector:
-            time:
-
-        off_at_sunrise:
-          name: Bei Sonnenaufgang ausschalten
-          default: true
-          selector:
-            boolean:
-
-        off_sunrise_offset:
-          name: Offset zum Sonnenaufgang
+        off_scenarios:
+          name: Ausschalt-Szenarien
           description: >-
-            Null bedeutet beim Sonnenaufgang. Ein negativer Offset liegt vor
-            dem Sonnenaufgang, ein positiver danach.
-          default:
-            hours: 0
-            minutes: 0
-            seconds: 0
+            Beliebig viele Szenarien hinzufügen. Alle aktiven Einträge werden
+            als ODER behandelt. Bei einer festen Uhrzeit wird das Feld
+            "Uhrzeit" verwendet; bei einer Astro-Funktion werden Astro-Zeitpunkt
+            und Verschiebung verwendet.
+          default: []
           selector:
-            duration:
-              mode: offset
-              enable_day: false
-              enable_second: true
-              enable_millisecond: false
-
-        off_at_sunset:
-          name: Bei Sonnenuntergang ausschalten
-          default: false
-          selector:
-            boolean:
-
-        off_sunset_offset:
-          name: Offset zum Ausschalten bei Sonnenuntergang
-          description: >-
-            Beispielsweise "Vor" und 5 Minuten für fünf Minuten vor
-            Sonnenuntergang.
-          default:
-            hours: 0
-            minutes: -5
-            seconds: 0
-          selector:
-            duration:
-              mode: offset
-              enable_day: false
-              enable_second: true
-              enable_millisecond: false
+            object:
+              multiple: true
+              label_field: name
+              fields:
+                name:
+                  label: Bezeichnung
+                  required: false
+                  selector:
+                    text: {}
+                enabled:
+                  label: Aktiv
+                  required: false
+                  default: true
+                  selector:
+                    boolean:
+                trigger_type:
+                  label: Auslöser
+                  required: true
+                  selector:
+                    select:
+                      mode: dropdown
+                      options:
+                        - label: Feste Uhrzeit
+                          value: time
+                        - label: Sonnenaufgang
+                          value: sunrise
+                        - label: Sonnenuntergang
+                          value: sunset
+                        - label: Morgendämmerung (Dawn)
+                          value: dawn
+                        - label: Abenddämmerung (Dusk)
+                          value: dusk
+                        - label: Solarer Mittag
+                          value: solar_noon
+                        - label: Solare Mitternacht
+                          value: solar_midnight
+                time:
+                  label: Uhrzeit bei fester Zeit
+                  required: false
+                  default: "23:59:00"
+                  selector:
+                    time: {}
+                offset:
+                  label: Verschiebung bei Astro-Funktion
+                  required: false
+                  default:
+                    hours: 0
+                    minutes: 0
+                    seconds: 0
+                  selector:
+                    duration:
+                      mode: offset
+                      enable_day: false
+                      enable_second: true
+                      enable_millisecond: false
 
 trigger:
-  - platform: time
-    id: morning_fixed
-    at: !input morning_time
-
-  - platform: sun
-    id: morning_sunrise
-    event: sunrise
-    offset: !input morning_sunrise_offset
-
-  - platform: sun
-    id: on_sunset
-    event: sunset
-    offset: !input on_sunset_offset
-    enabled: !input on_at_sunset
-
-  - platform: time
-    id: off_fixed
-    at: !input off_time
-    enabled: !input off_at_time
-
-  - platform: sun
-    id: off_sunrise
-    event: sunrise
-    offset: !input off_sunrise_offset
-    enabled: !input off_at_sunrise
-
-  - platform: sun
-    id: off_sunset
-    event: sunset
-    offset: !input off_sunset_offset
-    enabled: !input off_at_sunset
+  - platform: time_pattern
+    id: schedule_tick
+    minutes: "/1"
 
   - platform: state
     id: state_helper_changed
@@ -345,16 +283,13 @@ trigger:
 variables:
   active_entity: !input active_helper
   bypass_entity: !input bypass_helper
-  state_entity: !input state_helper
   date_window_enabled: !input use_date_window
   on_conditions_enabled: !input use_on_conditions
   off_conditions_enabled: !input use_off_conditions
   start_date_entity: !input start_date
   end_date_entity: !input end_date
-  morning_mode: !input morning_mode
-  morning_time: !input morning_time
-  morning_sunrise_offset: !input morning_sunrise_offset
-  morning_sunrise_minimum_remaining: !input morning_sunrise_minimum_remaining
+  on_scenarios: !input on_scenarios
+  off_scenarios: !input off_scenarios
 
   date_allowed: >-
     {% if not date_window_enabled %}
@@ -382,40 +317,61 @@ variables:
     {{ is_state(active_entity, 'on') and
        (is_state(bypass_entity, 'on') or date_allowed | bool(false)) }}
 
-  morning_fixed_due: >-
-    {% if morning_mode == 'fixed_time' %}
-      true
-    {% elif morning_mode == 'fixed_time_if_sunrise_is_later' %}
-      {% set next_rising = state_attr('sun.sun', 'next_rising') %}
-      {% if is_state('sun.sun', 'above_horizon') or next_rising in [none, 'unknown', 'unavailable', ''] %}
-        false
-      {% else %}
-        {% set days = morning_sunrise_minimum_remaining.get('days', 0) | int(0) %}
-        {% set hours = morning_sunrise_minimum_remaining.get('hours', 0) | int(0) %}
-        {% set minutes = morning_sunrise_minimum_remaining.get('minutes', 0) | int(0) %}
-        {% set seconds = morning_sunrise_minimum_remaining.get('seconds', 0) | int(0) %}
-        {% set remaining_seconds = days * 86400 + hours * 3600 + minutes * 60 + seconds %}
-        {% set sunrise = as_local(as_datetime(next_rising)) %}
-        {{ now() + timedelta(seconds=remaining_seconds) < sunrise }}
-      {% endif %}
-    {% elif morning_mode != 'fixed_time_or_sunrise_offset' %}
-      false
-    {% elif is_state('sun.sun', 'above_horizon') %}
-      true
-    {% else %}
-      {% set next_rising = state_attr('sun.sun', 'next_rising') %}
-      {% if next_rising in [none, 'unknown', 'unavailable', ''] %}
-        false
-      {% else %}
-        {% set days = morning_sunrise_offset.get('days', 0) | int(0) %}
-        {% set hours = morning_sunrise_offset.get('hours', 0) | int(0) %}
-        {% set minutes = morning_sunrise_offset.get('minutes', 0) | int(0) %}
-        {% set seconds = morning_sunrise_offset.get('seconds', 0) | int(0) %}
-        {% set offset_seconds = days * 86400 + hours * 3600 + minutes * 60 + seconds %}
-        {% set sunrise_candidate = as_local(as_datetime(next_rising)) + timedelta(seconds=offset_seconds) %}
-        {{ now() >= sunrise_candidate }}
-      {% endif %}
-    {% endif %}
+  due_scenarios: >-
+    {% set ns = namespace(on=false, off=false) %}
+    {% set now_value = now() %}
+    {% set now_minute = now_value.strftime('%Y-%m-%d %H:%M') %}
+    {% for scenario_list, direction in [(on_scenarios, 'on'), (off_scenarios, 'off')] %}
+      {% for scenario in scenario_list | default([]) %}
+        {% set due = false %}
+        {% if scenario.get('enabled', true) | bool(true) %}
+          {% set trigger_type = scenario.get('trigger_type', '') | string %}
+          {% if trigger_type == 'time' %}
+            {% set scheduled_time = scenario.get('time', '') | string %}
+            {% set due = scheduled_time[:5] == now_value.strftime('%H:%M') %}
+          {% else %}
+            {% set event_attribute = {
+              'sunrise': 'next_rising',
+              'sunset': 'next_setting',
+              'dawn': 'next_dawn',
+              'dusk': 'next_dusk',
+              'solar_noon': 'next_noon',
+              'solar_midnight': 'next_midnight'
+            }.get(trigger_type) %}
+            {% set next_event = state_attr('sun.sun', event_attribute)
+              if event_attribute else none %}
+            {% set offset = scenario.get('offset', {}) or {} %}
+            {% set days = offset.get('days', 0) | int(0) %}
+            {% set hours = offset.get('hours', 0) | int(0) %}
+            {% set minutes = offset.get('minutes', 0) | int(0) %}
+            {% set seconds = offset.get('seconds', 0) | int(0) %}
+            {% set offset_seconds = days * 86400 + hours * 3600 + minutes * 60 + seconds %}
+            {% if next_event not in [none, 'unknown', 'unavailable', ''] %}
+              {% set event_time = as_local(as_datetime(next_event)) %}
+              {% if trigger_type in ['sunrise', 'sunset'] and offset_seconds >= 0 %}
+                {% set sun_state = states('sun.sun') %}
+                {% set is_current_event =
+                  (trigger_type == 'sunrise' and sun_state == 'above_horizon') or
+                  (trigger_type == 'sunset' and sun_state == 'below_horizon') %}
+                {% if is_current_event and states.sun.sun.last_changed.date() == now_value.date() %}
+                  {% set event_time = as_local(states.sun.sun.last_changed) %}
+                {% endif %}
+              {% endif %}
+              {% set scheduled_time = event_time + timedelta(seconds=offset_seconds) %}
+              {% set due = scheduled_time.strftime('%Y-%m-%d %H:%M') == now_minute %}
+            {% endif %}
+          {% endif %}
+        {% endif %}
+        {% if due %}
+          {% if direction == 'on' %}
+            {% set ns.on = true %}
+          {% else %}
+            {% set ns.off = true %}
+          {% endif %}
+        {% endif %}
+      {% endfor %}
+    {% endfor %}
+    {{ {'on': ns.on, 'off': ns.off} }}
 
 mode: queued
 max: 20
@@ -441,49 +397,6 @@ action:
               - service: homeassistant.turn_off
                 target:
                   label_id: !input target_label
-
-      - alias: Einschaltbedingung erfüllt
-        conditions:
-          - condition: template
-            value_template: >-
-              {{ on_conditions_enabled and
-                 trigger.id in ['morning_fixed', 'morning_sunrise', 'on_sunset'] }}
-          - condition: template
-            value_template: "{{ release_allowed | bool(false) }}"
-          - condition: template
-            value_template: >-
-              {% if trigger.id == 'morning_fixed' %}
-                {{ morning_mode in ['fixed_time', 'fixed_time_or_sunrise_offset',
-                                    'fixed_time_if_sunrise_is_later'] and
-                   morning_fixed_due | bool(false) }}
-              {% elif trigger.id == 'morning_sunrise' %}
-                {{ morning_mode in ['sunrise_offset', 'fixed_time_or_sunrise_offset'] and
-                   (morning_mode != 'fixed_time_or_sunrise_offset' or
-                    now().strftime('%H:%M:%S') >= morning_time) }}
-              {% else %}
-                true
-              {% endif %}
-        sequence:
-          - service: homeassistant.turn_on
-            target:
-              entity_id: !input state_helper
-          - service: homeassistant.turn_on
-            target:
-              label_id: !input target_label
-
-      - alias: Ausschaltbedingung erfüllt
-        conditions:
-          - condition: template
-            value_template: >-
-              {{ off_conditions_enabled and
-                 trigger.id in ['off_fixed', 'off_sunrise', 'off_sunset'] }}
-        sequence:
-          - service: homeassistant.turn_off
-            target:
-              entity_id: !input state_helper
-          - service: homeassistant.turn_off
-            target:
-              label_id: !input target_label
 
       - alias: Freigabe entzogen
         conditions:
@@ -547,3 +460,34 @@ action:
               - service: homeassistant.turn_off
                 target:
                   label_id: !input target_label
+
+  - if:
+      - condition: trigger
+        id: schedule_tick
+      - condition: template
+        value_template: >-
+          {{ on_conditions_enabled and
+             release_allowed | bool(false) and
+             due_scenarios.get('on', false) | bool(false) }}
+    then:
+      - service: homeassistant.turn_on
+        target:
+          entity_id: !input state_helper
+      - service: homeassistant.turn_on
+        target:
+          label_id: !input target_label
+
+  - if:
+      - condition: trigger
+        id: schedule_tick
+      - condition: template
+        value_template: >-
+          {{ off_conditions_enabled and
+             due_scenarios.get('off', false) | bool(false) }}
+    then:
+      - service: homeassistant.turn_off
+        target:
+          entity_id: !input state_helper
+      - service: homeassistant.turn_off
+        target:
+          label_id: !input target_label

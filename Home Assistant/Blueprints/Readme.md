@@ -27,22 +27,24 @@ Label versehen sind.
 
 ## Schaltmöglichkeiten
 
-Der Morgenmodus kann deaktiviert werden oder zwischen einer festen Uhrzeit,
-einem Sonnenaufgangs-Offset, dem späteren Zeitpunkt aus beiden und der
-ursprünglichen Prüfung „feste Uhrzeit nur bei ausreichend entferntem
-Sonnenaufgang“ wählen. Zusätzlich kann bei Sonnenuntergang eingeschaltet
-werden.
+Einschalt- und Ausschaltbedingungen werden jeweils als beliebig erweiterbare
+Liste angelegt. Jede Zeile besitzt eine Bezeichnung, einen Auslöser, eine
+Uhrzeit und eine Verschiebung. Bei Astro-Auslösern werden Astro-Zeitpunkt und
+Verschiebung verwendet; die Uhrzeit wird dann ignoriert.
 
-Die einzelnen Trigger innerhalb eines aktivierten Bereichs wirken als
-ODER-Verknüpfung. Es reicht also beispielsweise Sonnenuntergang **oder** die
-feste Morgenzeit, um den Zustand einzuschalten. Die Hauptfreigabe und das
-Datumsfenster sind zusätzliche Voraussetzungen für automatische
-Einschaltungen.
+Die einzelnen Einträge innerhalb eines Bereichs wirken als ODER-Verknüpfung.
+Es reicht also beispielsweise Sonnenuntergang **oder** 05:00 Uhr, um den
+Zustand einzuschalten. Die Hauptfreigabe und das Datumsfenster sind zusätzliche
+Voraussetzungen für automatische Einschaltungen.
 
-Zum Ausschalten können unabhängig voneinander eine feste Uhrzeit,
-Sonnenaufgang und Sonnenuntergang mit jeweils eigenem Offset aktiviert werden.
+Unterstützte Astro-Zeitpunkte sind Sonnenaufgang, Sonnenuntergang,
+Morgendämmerung (Dawn), Abenddämmerung (Dusk), solarer Mittag und solare
+Mitternacht. Verschiebungen können vor, genau zu oder nach dem Ereignis liegen.
 
-Für die ursprüngliche Weihnachtsbeleuchtungslogik wären beispielsweise der
-Morgenmodus „feste Uhrzeit mit Sonnenaufgangsprüfung“ mit 05:00 Uhr und zehn
-Minuten Mindestrestzeit, Sonnenuntergang zum Einschalten, Sonnenaufgang zum
-Ausschalten und 23:59 Uhr als Ausschaltzeit passende Einstellungen.
+Für die ursprüngliche Weihnachtsbeleuchtungslogik werden beispielsweise diese
+Zeilen angelegt:
+
+- Einschalten: 05:00 Uhr
+- Einschalten: Sonnenuntergang, kein Versatz
+- Ausschalten: Sonnenaufgang, kein Versatz
+- Ausschalten: 23:59 Uhr
