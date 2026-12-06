@@ -1,0 +1,312 @@
+blueprint:
+  name: Flurbeleuchtung nach Bewegung und Helligkeit
+  description: >-
+    Schaltet die Beleuchtung eines Bereichs bei Bewegung, sofern die
+    Automatikfreigaben, die Zeitgrenze und der Helligkeitsschwellwert dies
+    erlauben. Ein aktiver Putzfrau-Kalender hält die Beleuchtung an und
+    übersteuert die Bewegungslogik. Der Kind-Kalender kann zusammen mit einem
+    manuellen Ruhemodus die frühere Automatik-Endezeit auswählen.
+  domain: automation
+  author: home-assistant-automations
+  homeassistant:
+    min_version: "2024.6.0"
+  input:
+    area:
+      name: Bereich
+      description: >-
+        Bereich, in dem alle relevanten Bewegungs-/Präsenzsensoren liegen und
+        dessen Lampen geschaltet werden.
+      selector:
+        area:
+
+    cleaning_calendar:
+      name: Putzfrau-Kalender
+      description: >-
+        Während eines aktiven Kalendereintrags wird die Beleuchtung dauerhaft
+        eingeschaltet und die Bewegungslogik pausiert.
+      selector:
+        entity:
+          filter:
+            - domain: calendar
+
+    children_calendar:
+      name: Kinder-Kalender
+      description: >-
+        Ein aktiver Eintrag wählt die frühere Automatik-Endezeit des
+        Ruhemodus.
+      selector:
+        entity:
+          filter:
+            - domain: calendar
+
+    manual_quiet_mode:
+      name: Ruhemodus manuell
+      description: >-
+        Aktiviert die frühere Automatik-Endezeit unabhängig vom Kinder-Kalender.
+      selector:
+        entity:
+          filter:
+            - domain: input_boolean
+
+    illuminance_sensor:
+      name: Helligkeitssensor
+      description: >-
+        Sensor mit einem Helligkeitswert in Lux. Falls der Sensor keinen
+        device_class-Wert für illuminance besitzt, kann er trotzdem ausgewählt
+        werden.
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+
+    illuminance_threshold:
+      name: Helligkeitsschwellwert
+      description: >-
+        input_number-Helfer mit dem maximal zulässigen Helligkeitswert in Lux.
+      selector:
+        entity:
+          filter:
+            - domain: input_number
+
+    enabled:
+      name: Automatik aktiv
+      description: >-
+        Hauptfreigabe der Bewegungsautomatik. Der Putzfrau-Kalender kann die
+        Beleuchtung trotzdem übersteuern, ohne diesen Helfer zu verändern.
+      selector:
+        entity:
+          filter:
+            - domain: input_boolean
+
+    bypass:
+      name: Bypass
+      description: >-
+        Übergeht Zeit-, Zustand- und Helligkeitsprüfung, benötigt aber weiterhin
+        die Hauptfreigabe Automatik aktiv.
+      selector:
+        entity:
+          filter:
+            - domain: input_boolean
+
+    state_gate:
+      name: Zustand / zusätzliche Freigabe
+      description: >-
+        Die bisherige ioBroker-Freigabe zustand. Sie wird nur berücksichtigt,
+        wenn Bypass nicht aktiv ist.
+      selector:
+        entity:
+          filter:
+            - domain: input_boolean
+
+    normal_end_time:
+      name: Endezeit Normalmodus
+      description: >-
+        input_datetime-Helfer mit Uhrzeit. Bewegung darf im Normalmodus bis zu
+        dieser Uhrzeit schalten.
+      selector:
+        entity:
+          filter:
+            - domain: input_datetime
+
+    quiet_end_time:
+      name: Endezeit Ruhemodus
+      description: >-
+        input_datetime-Helfer mit Uhrzeit. Bewegung darf im Ruhemodus nur bis
+        zu dieser früheren Uhrzeit schalten.
+      selector:
+        entity:
+          filter:
+            - domain: input_datetime
+
+    motion_activated_marker:
+      name: Interner Bewegungs-Einschaltmarker
+      description: >-
+        Dedizierter input_boolean-Helfer. Die Automation setzt ihn, wenn sie
+        selbst das Licht eingeschaltet hat, und schaltet ihn beim Ende der
+        Bewegung wieder aus.
+      selector:
+        entity:
+          filter:
+            - domain: input_boolean
+
+trigger_variables:
+  selected_area: !input area
+
+trigger:
+  - platform: template
+    id: motion_detected
+    value_template: >-
+      {% set sensors = expand(area_entities(selected_area))
+        | selectattr('entity_id', 'match', '^binary_sensor\.')
+        | selectattr('attributes.device_class', 'in', ['motion', 'occupancy', 'presence'])
+        | list %}
+      {{ sensors | selectattr('state', 'eq', 'on') | list | count > 0 }}
+
+  - platform: template
+    id: motion_cleared
+    value_template: >-
+      {% set sensors = expand(area_entities(selected_area))
+        | selectattr('entity_id', 'match', '^binary_sensor\.')
+        | selectattr('attributes.device_class', 'in', ['motion', 'occupancy', 'presence'])
+        | list %}
+      {{ sensors | selectattr('state', 'eq', 'on') | list | count == 0 }}
+
+  - platform: state
+    id: cleaning_started
+    entity_id: !input cleaning_calendar
+    to: "on"
+
+  - platform: state
+    id: cleaning_ended
+    entity_id: !input cleaning_calendar
+    to: "off"
+
+  - platform: homeassistant
+    id: homeassistant_started
+    event: start
+
+variables:
+  selected_area: !input area
+  enabled_entity: !input enabled
+  bypass_entity: !input bypass
+  state_gate_entity: !input state_gate
+  children_calendar_entity: !input children_calendar
+  manual_quiet_entity: !input manual_quiet_mode
+  illuminance_entity: !input illuminance_sensor
+  threshold_entity: !input illuminance_threshold
+  normal_end_time_entity: !input normal_end_time
+  quiet_end_time_entity: !input quiet_end_time
+  motion_marker_entity: !input motion_activated_marker
+
+mode: queued
+max: 10
+max_exceeded: silent
+
+action:
+  - choose:
+      - alias: Putzfrau-Kalender beginnt
+        conditions:
+          - condition: trigger
+            id: cleaning_started
+        sequence:
+          - service: light.turn_on
+            target:
+              area_id: !input area
+          - service: input_boolean.turn_off
+            target:
+              entity_id: !input motion_activated_marker
+
+      - alias: Home Assistant startet während des Putzfrau-Termins
+        conditions:
+          - condition: trigger
+            id: homeassistant_started
+          - condition: state
+            entity_id: !input cleaning_calendar
+            state: "on"
+        sequence:
+          - service: light.turn_on
+            target:
+              area_id: !input area
+          - service: input_boolean.turn_off
+            target:
+              entity_id: !input motion_activated_marker
+
+      - alias: Putzfrau-Kalender endet
+        conditions:
+          - condition: trigger
+            id: cleaning_ended
+        sequence:
+          - variables:
+              motion_active: >-
+                {% set sensors = expand(area_entities(selected_area))
+                  | selectattr('entity_id', 'match', '^binary_sensor\.')
+                  | selectattr('attributes.device_class', 'in', ['motion', 'occupancy', 'presence'])
+                  | list %}
+                {{ sensors | selectattr('state', 'eq', 'on') | list | count > 0 }}
+          - choose:
+              - conditions:
+                  - condition: template
+                    value_template: "{{ motion_active }}"
+                sequence:
+                  - service: light.turn_on
+                    target:
+                      area_id: !input area
+                  - service: input_boolean.turn_on
+                    target:
+                      entity_id: !input motion_activated_marker
+            default:
+              - service: light.turn_off
+                target:
+                  area_id: !input area
+              - service: input_boolean.turn_off
+                target:
+                  entity_id: !input motion_activated_marker
+
+      - alias: Bewegung erkannt und Freigabe erfüllt
+        conditions:
+          - condition: trigger
+            id: motion_detected
+          - condition: state
+            entity_id: !input cleaning_calendar
+            state: "off"
+          - condition: template
+            value_template: >-
+              {% set quiet_mode = is_state(manual_quiet_entity, 'on')
+                or is_state(children_calendar_entity, 'on') %}
+              {% set cutoff_entity = quiet_end_time_entity
+                if quiet_mode else normal_end_time_entity %}
+              {% set cutoff = states(cutoff_entity) %}
+              {% set illuminance = states(illuminance_entity) %}
+              {% set threshold = states(threshold_entity) %}
+              {{ is_state(enabled_entity, 'on') and (
+                is_state(bypass_entity, 'on') or (
+                  is_state(state_gate_entity, 'on') and
+                  cutoff not in ['unknown', 'unavailable', ''] and
+                  illuminance not in ['unknown', 'unavailable', ''] and
+                  threshold not in ['unknown', 'unavailable', ''] and
+                  today_at(cutoff) >= now() and
+                  illuminance | float(999999) <= threshold | float(-1)
+                )
+              ) }}
+        sequence:
+          - service: light.turn_on
+            target:
+              area_id: !input area
+          - service: input_boolean.turn_on
+            target:
+              entity_id: !input motion_activated_marker
+
+      - alias: Keine Bewegung mehr
+        conditions:
+          - condition: trigger
+            id: motion_cleared
+          - condition: state
+            entity_id: !input cleaning_calendar
+            state: "off"
+        sequence:
+          - choose:
+              - conditions:
+                  - condition: template
+                    value_template: >-
+                      {% set cutoff = states(normal_end_time_entity) %}
+                      {% set illuminance = states(illuminance_entity) %}
+                      {% set threshold = states(threshold_entity) %}
+                      {{ is_state(motion_marker_entity, 'on') or (
+                        is_state(enabled_entity, 'on') and (
+                          is_state(bypass_entity, 'on') or (
+                            is_state(state_gate_entity, 'on') and
+                            cutoff not in ['unknown', 'unavailable', ''] and
+                            illuminance not in ['unknown', 'unavailable', ''] and
+                            threshold not in ['unknown', 'unavailable', ''] and
+                            today_at(cutoff) >= now() and
+                            illuminance | float(999999) <= threshold | float(-1)
+                          )
+                        )
+                      ) }}
+                sequence:
+                  - service: light.turn_off
+                    target:
+                      area_id: !input area
+          - service: input_boolean.turn_off
+            target:
+              entity_id: !input motion_activated_marker
