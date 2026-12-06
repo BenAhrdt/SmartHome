@@ -3,7 +3,8 @@ blueprint:
   description: >-
     Schaltet einen Zustand-Helfer nach beliebig vielen wiederholbaren
     Einschalt- und Ausschaltbedingungen. Jede Bedingung kann eine feste
-    Uhrzeit oder eine Astro-Funktion mit Verschiebung sein. Eine Änderung des
+    Uhrzeit oder eine Astro-Funktion mit Verschiebung sein. Je nach Auswahl
+    werden nur die passenden Eingabefelder angezeigt. Eine Änderung des
     Zustand-Helfers schaltet alle Entitäten mit dem gewählten Label.
 
     Die verfügbaren Astro-Zeitpunkte sind Sonnenaufgang, Sonnenuntergang,
@@ -12,7 +13,7 @@ blueprint:
   domain: automation
   author: home-assistant-automations
   homeassistant:
-    min_version: "2024.10.0"
+    min_version: "2026.11.0"
   input:
     target_label:
       name: Ziel-Label
@@ -124,9 +125,8 @@ blueprint:
           name: Einschalt-Szenarien
           description: >-
             Beliebig viele Szenarien hinzufügen. Alle aktiven Einträge werden
-            als ODER behandelt. Bei einer festen Uhrzeit wird das Feld
-            "Uhrzeit" verwendet; bei einer Astro-Funktion werden Astro-Zeitpunkt
-            und Verschiebung verwendet.
+            als ODER behandelt. Je nach Auslöser werden nur die dafür
+            benötigten Felder angezeigt.
           default: []
           selector:
             object:
@@ -144,46 +144,114 @@ blueprint:
                   default: true
                   selector:
                     boolean:
-                trigger_type:
+                trigger:
                   label: Auslöser
                   required: true
-                  selector:
-                    select:
-                      mode: dropdown
-                      options:
-                        - label: Feste Uhrzeit
-                          value: time
-                        - label: Sonnenaufgang
-                          value: sunrise
-                        - label: Sonnenuntergang
-                          value: sunset
-                        - label: Morgendämmerung (Dawn)
-                          value: dawn
-                        - label: Abenddämmerung (Dusk)
-                          value: dusk
-                        - label: Solarer Mittag
-                          value: solar_noon
-                        - label: Solare Mitternacht
-                          value: solar_midnight
-                time:
-                  label: Uhrzeit bei fester Zeit
-                  required: false
-                  default: "05:00:00"
-                  selector:
-                    time: {}
-                offset:
-                  label: Verschiebung bei Astro-Funktion
-                  required: false
                   default:
-                    hours: 0
-                    minutes: 0
-                    seconds: 0
+                    active_choice: Feste Uhrzeit
+                    Feste Uhrzeit: "05:00:00"
                   selector:
-                    duration:
-                      mode: offset
-                      enable_day: false
-                      enable_second: true
-                      enable_millisecond: false
+                    choose:
+                      choices:
+                        Feste Uhrzeit:
+                          selector:
+                            time: {}
+                        Sonnenaufgang:
+                          selector:
+                            object:
+                              fields:
+                                offset:
+                                  label: Verschiebung
+                                  default:
+                                    hours: 0
+                                    minutes: 0
+                                    seconds: 0
+                                  selector:
+                                    duration:
+                                      mode: offset
+                                      enable_day: false
+                                      enable_second: true
+                                      enable_millisecond: false
+                        Sonnenuntergang:
+                          selector:
+                            object:
+                              fields:
+                                offset:
+                                  label: Verschiebung
+                                  default:
+                                    hours: 0
+                                    minutes: 0
+                                    seconds: 0
+                                  selector:
+                                    duration:
+                                      mode: offset
+                                      enable_day: false
+                                      enable_second: true
+                                      enable_millisecond: false
+                        Morgendämmerung (Dawn):
+                          selector:
+                            object:
+                              fields:
+                                offset:
+                                  label: Verschiebung
+                                  default:
+                                    hours: 0
+                                    minutes: 0
+                                    seconds: 0
+                                  selector:
+                                    duration:
+                                      mode: offset
+                                      enable_day: false
+                                      enable_second: true
+                                      enable_millisecond: false
+                        Abenddämmerung (Dusk):
+                          selector:
+                            object:
+                              fields:
+                                offset:
+                                  label: Verschiebung
+                                  default:
+                                    hours: 0
+                                    minutes: 0
+                                    seconds: 0
+                                  selector:
+                                    duration:
+                                      mode: offset
+                                      enable_day: false
+                                      enable_second: true
+                                      enable_millisecond: false
+                        Solarer Mittag:
+                          selector:
+                            object:
+                              fields:
+                                offset:
+                                  label: Verschiebung
+                                  default:
+                                    hours: 0
+                                    minutes: 0
+                                    seconds: 0
+                                  selector:
+                                    duration:
+                                      mode: offset
+                                      enable_day: false
+                                      enable_second: true
+                                      enable_millisecond: false
+                        Solare Mitternacht:
+                          selector:
+                            object:
+                              fields:
+                                offset:
+                                  label: Verschiebung
+                                  default:
+                                    hours: 0
+                                    minutes: 0
+                                    seconds: 0
+                                  selector:
+                                    duration:
+                                      mode: offset
+                                      enable_day: false
+                                      enable_second: true
+                                      enable_millisecond: false
 
     off_schedule:
       name: Ausschaltbedingungen
@@ -196,9 +264,8 @@ blueprint:
           name: Ausschalt-Szenarien
           description: >-
             Beliebig viele Szenarien hinzufügen. Alle aktiven Einträge werden
-            als ODER behandelt. Bei einer festen Uhrzeit wird das Feld
-            "Uhrzeit" verwendet; bei einer Astro-Funktion werden Astro-Zeitpunkt
-            und Verschiebung verwendet.
+            als ODER behandelt. Je nach Auslöser werden nur die dafür
+            benötigten Felder angezeigt.
           default: []
           selector:
             object:
@@ -216,46 +283,114 @@ blueprint:
                   default: true
                   selector:
                     boolean:
-                trigger_type:
+                trigger:
                   label: Auslöser
                   required: true
-                  selector:
-                    select:
-                      mode: dropdown
-                      options:
-                        - label: Feste Uhrzeit
-                          value: time
-                        - label: Sonnenaufgang
-                          value: sunrise
-                        - label: Sonnenuntergang
-                          value: sunset
-                        - label: Morgendämmerung (Dawn)
-                          value: dawn
-                        - label: Abenddämmerung (Dusk)
-                          value: dusk
-                        - label: Solarer Mittag
-                          value: solar_noon
-                        - label: Solare Mitternacht
-                          value: solar_midnight
-                time:
-                  label: Uhrzeit bei fester Zeit
-                  required: false
-                  default: "23:59:00"
-                  selector:
-                    time: {}
-                offset:
-                  label: Verschiebung bei Astro-Funktion
-                  required: false
                   default:
-                    hours: 0
-                    minutes: 0
-                    seconds: 0
+                    active_choice: Feste Uhrzeit
+                    Feste Uhrzeit: "23:59:00"
                   selector:
-                    duration:
-                      mode: offset
-                      enable_day: false
-                      enable_second: true
-                      enable_millisecond: false
+                    choose:
+                      choices:
+                        Feste Uhrzeit:
+                          selector:
+                            time: {}
+                        Sonnenaufgang:
+                          selector:
+                            object:
+                              fields:
+                                offset:
+                                  label: Verschiebung
+                                  default:
+                                    hours: 0
+                                    minutes: 0
+                                    seconds: 0
+                                  selector:
+                                    duration:
+                                      mode: offset
+                                      enable_day: false
+                                      enable_second: true
+                                      enable_millisecond: false
+                        Sonnenuntergang:
+                          selector:
+                            object:
+                              fields:
+                                offset:
+                                  label: Verschiebung
+                                  default:
+                                    hours: 0
+                                    minutes: 0
+                                    seconds: 0
+                                  selector:
+                                    duration:
+                                      mode: offset
+                                      enable_day: false
+                                      enable_second: true
+                                      enable_millisecond: false
+                        Morgendämmerung (Dawn):
+                          selector:
+                            object:
+                              fields:
+                                offset:
+                                  label: Verschiebung
+                                  default:
+                                    hours: 0
+                                    minutes: 0
+                                    seconds: 0
+                                  selector:
+                                    duration:
+                                      mode: offset
+                                      enable_day: false
+                                      enable_second: true
+                                      enable_millisecond: false
+                        Abenddämmerung (Dusk):
+                          selector:
+                            object:
+                              fields:
+                                offset:
+                                  label: Verschiebung
+                                  default:
+                                    hours: 0
+                                    minutes: 0
+                                    seconds: 0
+                                  selector:
+                                    duration:
+                                      mode: offset
+                                      enable_day: false
+                                      enable_second: true
+                                      enable_millisecond: false
+                        Solarer Mittag:
+                          selector:
+                            object:
+                              fields:
+                                offset:
+                                  label: Verschiebung
+                                  default:
+                                    hours: 0
+                                    minutes: 0
+                                    seconds: 0
+                                  selector:
+                                    duration:
+                                      mode: offset
+                                      enable_day: false
+                                      enable_second: true
+                                      enable_millisecond: false
+                        Solare Mitternacht:
+                          selector:
+                            object:
+                              fields:
+                                offset:
+                                  label: Verschiebung
+                                  default:
+                                    hours: 0
+                                    minutes: 0
+                                    seconds: 0
+                                  selector:
+                                    duration:
+                                      mode: offset
+                                      enable_day: false
+                                      enable_second: true
+                                      enable_millisecond: false
 
 trigger:
   - platform: time_pattern
@@ -325,9 +460,19 @@ variables:
       {% for scenario in scenario_list | default([]) %}
         {% set due = false %}
         {% if scenario.get('enabled', true) | bool(true) %}
-          {% set trigger_type = scenario.get('trigger_type', '') | string %}
+          {% set trigger = scenario.get('trigger', {}) or {} %}
+          {% set active_choice = trigger.get('active_choice', '') | string %}
+          {% set trigger_type = {
+            'Feste Uhrzeit': 'time',
+            'Sonnenaufgang': 'sunrise',
+            'Sonnenuntergang': 'sunset',
+            'Morgendämmerung (Dawn)': 'dawn',
+            'Abenddämmerung (Dusk)': 'dusk',
+            'Solarer Mittag': 'solar_noon',
+            'Solare Mitternacht': 'solar_midnight'
+          }.get(active_choice, '') %}
           {% if trigger_type == 'time' %}
-            {% set scheduled_time = scenario.get('time', '') | string %}
+            {% set scheduled_time = trigger.get('Feste Uhrzeit', '') | string %}
             {% set due = scheduled_time[:5] == now_value.strftime('%H:%M') %}
           {% else %}
             {% set event_attribute = {
@@ -340,7 +485,8 @@ variables:
             }.get(trigger_type) %}
             {% set next_event = state_attr('sun.sun', event_attribute)
               if event_attribute else none %}
-            {% set offset = scenario.get('offset', {}) or {} %}
+            {% set astro_config = trigger.get(active_choice, {}) or {} %}
+            {% set offset = astro_config.get('offset', {}) or {} %}
             {% set days = offset.get('days', 0) | int(0) %}
             {% set hours = offset.get('hours', 0) | int(0) %}
             {% set minutes = offset.get('minutes', 0) | int(0) %}

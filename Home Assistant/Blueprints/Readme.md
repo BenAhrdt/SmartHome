@@ -5,6 +5,8 @@ jährlich wiederkehrende, funktionale Schaltgruppe ab. Der Zustand-Helfer wird
 gesetzt und schaltet anschließend alle Entitäten, die mit dem ausgewählten
 Label versehen sind.
 
+Voraussetzung ist Home Assistant 2026.11 oder neuer.
+
 [![Blueprint in Home Assistant importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FBenAhrdt%2FSmartHome%2Fblob%2Fmain%2FHome%2520Assistant%2FBlueprints%2FLabel-Zeitsteuerung.yaml)
 
 ## Grundprinzip
@@ -28,9 +30,9 @@ Label versehen sind.
 ## Schaltmöglichkeiten
 
 Einschalt- und Ausschaltbedingungen werden jeweils als beliebig erweiterbare
-Liste angelegt. Jede Zeile besitzt eine Bezeichnung, einen Auslöser, eine
-Uhrzeit und eine Verschiebung. Bei Astro-Auslösern werden Astro-Zeitpunkt und
-Verschiebung verwendet; die Uhrzeit wird dann ignoriert.
+Liste angelegt. In jeder Zeile wird ein Auslöser ausgewählt. Bei „Feste
+Uhrzeit“ erscheint nur die Uhrzeit; bei einem Astro-Auslöser erscheint nur die
+Verschiebung. Nicht passende Felder werden ausgeblendet.
 
 Die einzelnen Einträge innerhalb eines Bereichs wirken als ODER-Verknüpfung.
 Es reicht also beispielsweise Sonnenuntergang **oder** 05:00 Uhr, um den
