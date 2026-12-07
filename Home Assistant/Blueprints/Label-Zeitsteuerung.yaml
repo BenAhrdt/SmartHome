@@ -47,16 +47,6 @@ blueprint:
           filter:
             - domain: input_boolean
 
-    bypass_helper:
-      name: Datums-Bypass
-      description: >-
-        Übergeht das Datumsfenster, aber nicht die Hauptfreigabe und nicht die
-        konfigurierten Einschaltbedingungen.
-      selector:
-        entity:
-          filter:
-            - domain: input_boolean
-
     use_date_window:
       name: Datumsfenster verwenden
       description: >-
@@ -135,6 +125,32 @@ blueprint:
             entity:
               filter:
                 - domain: input_datetime
+
+        use_date_bypass:
+          name: Datums-Bypass verwenden
+          description: >-
+            Wenn aktiviert, ignoriert der ausgewählte Bypass-Helfer das
+            Datumsfenster sowohl für automatische Ein- als auch Ausschaltungen.
+            Die Hauptfreigabe sowie die konfigurierten Ein- und Ausschaltbedingungen
+            bleiben wirksam. Standardmäßig aktiviert, damit bestehende
+            Blueprint-Konfigurationen ihr bisheriges Verhalten behalten.
+          default: true
+          selector:
+            boolean:
+
+        bypass_helper:
+          name: Datums-Bypass-Helfer
+          description: >-
+            input_boolean, dessen Zustand das Datumsfenster übersteuert. Wenn
+            der Datums-Bypass nicht verwendet wird, bleibt dieses Feld leer.
+          default: ""
+          visible:
+            field: use_date_bypass
+            value: true
+          selector:
+            entity:
+              filter:
+                - domain: input_boolean
 
     on_schedule:
       name: Einschaltbedingungen
@@ -334,6 +350,10 @@ blueprint:
                               enable_second: true
                               enable_millisecond: false
 
+trigger_variables:
+  _date_window_enabled: !input use_date_window
+  _date_bypass_enabled: !input use_date_bypass
+
 trigger:
   - platform: time_pattern
     id: schedule_tick
@@ -346,10 +366,13 @@ trigger:
       entity_id: !input state_helper
 
   - platform: state
-    id: release_helper_changed
-    entity_id:
-      - !input active_helper
-      - !input bypass_helper
+    id: active_helper_changed
+    entity_id: !input active_helper
+
+  - platform: state
+    id: bypass_helper_changed
+    entity_id: !input bypass_helper
+    enabled: "{{ _date_window_enabled and _date_bypass_enabled }}"
 
   - platform: time
     id: date_boundary
@@ -364,6 +387,7 @@ variables:
   active_entity: !input active_helper
   bypass_entity: !input bypass_helper
   date_window_enabled: !input use_date_window
+  date_bypass_enabled: !input use_date_bypass
   on_conditions_enabled: !input use_on_conditions
   off_conditions_enabled: !input use_off_conditions
   minimum_on_duration: !input minimum_on_time
@@ -456,7 +480,8 @@ variables:
 
   release_allowed: >-
     {{ is_state(active_entity, 'on') and
-       (is_state(bypass_entity, 'on') or date_allowed | bool(false)) }}
+       (not date_window_enabled or date_allowed | bool(false) or
+        (date_bypass_enabled and is_state(bypass_entity, 'on'))) }}
 
   due_scenarios: >-
     {% set ns = namespace(on=false, off=false, next_off_timestamp=none) %}
@@ -606,7 +631,9 @@ action:
       - alias: Freigabe entzogen
         conditions:
           - condition: trigger
-            id: release_helper_changed
+            id:
+              - active_helper_changed
+              - bypass_helper_changed
           - condition: template
             value_template: "{{ off_conditions_enabled }}"
           - condition: template

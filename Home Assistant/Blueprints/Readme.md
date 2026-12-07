@@ -12,7 +12,9 @@ Voraussetzung ist Home Assistant 2026.11 oder neuer.
 ## Grundprinzip
 
 - `Hauptfreigabe` muss für automatische Einschaltungen aktiv sein.
-- `Datums-Bypass` übergeht nur das Datumsfenster.
+- Das Datumsfenster kann optional mit einem `Datums-Bypass`-Helfer übersteuert
+  werden. Der Bypass ignoriert das Datumsfenster sowohl für automatische Ein-
+  als auch Ausschaltungen.
 - Einschalt- und Ausschaltbedingungen können unabhängig voneinander komplett
   aktiviert oder deaktiviert werden.
 - Die Mindest-Einschaltzeit verhindert standardmäßig eine Einschaltung, wenn
@@ -22,6 +24,7 @@ Voraussetzung ist Home Assistant 2026.11 oder neuer.
   Zustand-Helfer weiterhin wirksam.
 - Das Datumsfenster kann deaktiviert werden. Dann werden keine Datumshelfer
   benötigt.
+- Wenn das Datumsfenster deaktiviert ist, wird auch kein Bypass-Helfer benötigt.
 - Bei aktivem Datumsfenster werden nur Monat und Tag der beiden
   `input_datetime`-Helfer ausgewertet. Jahresübergreifende Bereiche wie
   15.11. bis 15.01. funktionieren automatisch.
