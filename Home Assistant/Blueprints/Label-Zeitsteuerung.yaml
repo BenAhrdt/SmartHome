@@ -353,6 +353,7 @@ blueprint:
 trigger_variables:
   _date_window_enabled: !input use_date_window
   _date_bypass_enabled: !input use_date_bypass
+  _bypass_entity: !input bypass_helper
 
 trigger:
   - platform: time_pattern
@@ -369,10 +370,11 @@ trigger:
     id: active_helper_changed
     entity_id: !input active_helper
 
-  - platform: state
+  - platform: template
     id: bypass_helper_changed
-    entity_id: !input bypass_helper
-    enabled: "{{ _date_window_enabled and _date_bypass_enabled }}"
+    value_template: >-
+      {{ _date_window_enabled and _date_bypass_enabled and
+         _bypass_entity and is_state(_bypass_entity, 'off') }}
 
   - platform: time
     id: date_boundary
