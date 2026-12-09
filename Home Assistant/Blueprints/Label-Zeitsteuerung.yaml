@@ -386,6 +386,7 @@ trigger:
 
 variables:
   target_label_id: !input target_label
+  state_entity: !input state_helper
   active_entity: !input active_helper
   bypass_entity: !input bypass_helper
   date_window_enabled: !input use_date_window
@@ -576,7 +577,22 @@ variables:
             {% set ns.next_off_timestamp = scheduled_timestamp %}
           {% endif %}
         {% endif %}
-        {% if due %}
+        {#
+          Ausschaltzeitpunkte dürfen nachgeholt werden. Der Minuten-Trigger
+          kann den exakten Ereigniszeitpunkt verpassen, etwa während eines
+          Neustarts oder wenn mehrere Läufe bereits in der Warteschlange sind.
+          Eine manuelle Einschaltung nach dem Ausschaltzeitpunkt bleibt jedoch
+          wirksam; dafür muss der Zustand-Helfer bereits vorher on gewesen sein.
+        #}
+        {% set off_eligible = (
+          direction == 'off' and
+          scheduled_timestamp is not none and
+          is_state(state_entity, 'on') and
+          as_timestamp(states[state_entity].last_changed, 0) <= scheduled_timestamp
+        ) %}
+        {% set off_catch_up = off_eligible and scheduled_timestamp <= now_timestamp %}
+        {% set effective_due = due and (direction != 'off' or off_eligible) %}
+        {% if effective_due or off_catch_up %}
           {% if direction == 'on' %}
             {% set ns.on = true %}
           {% else %}

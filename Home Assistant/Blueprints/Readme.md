@@ -32,6 +32,9 @@ Voraussetzung ist Home Assistant 2026.11 oder neuer.
   unmittelbar auf das Ziel-Label übertragen.
 - Wenn Ausschaltbedingungen aktiviert sind, schalten sie immer aus, auch wenn
   die Freigabe inzwischen entzogen wurde.
+- Ausschaltzeitpunkte werden nachgeholt, wenn der Minutenlauf den exakten
+  Zeitpunkt verpasst hat und der Zustand-Helfer bereits vorher eingeschaltet
+  war. Eine manuelle Einschaltung nach dem Ausschaltzeitpunkt bleibt wirksam.
 
 ## Schaltmöglichkeiten
 
