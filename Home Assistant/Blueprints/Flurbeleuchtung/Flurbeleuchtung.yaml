@@ -6,7 +6,9 @@ blueprint:
     erlauben. Ein aktiver Putzfrau-Kalender hält die Beleuchtung an und
     übersteuert die Bewegungslogik. Der Kinder-Kalender synchronisiert den
     Ruhemodus-Helfer; der Helfer bestimmt anschließend das aktive
-    Automatik-Zeitfenster.
+    Automatik-Zeitfenster. Der Zustand-Helfer wird bei Zeit- und
+    Kalenderereignissen automatisch aktualisiert und kann zwischen diesen
+    Ereignissen manuell überschrieben werden.
   domain: automation
   author: home-assistant-automations
   homeassistant:
@@ -84,7 +86,8 @@ blueprint:
       name: Automatik aktiv
       description: >-
         Hauptfreigabe der Bewegungsautomatik. Der Putzfrau-Kalender kann die
-        Beleuchtung trotzdem übersteuern, ohne diesen Helfer zu verändern.
+        Beleuchtung trotzdem übersteuern. Bei einer Änderung wird auch der
+        Zustand-Helfer anhand des aktuellen Zeitfensters aktualisiert.
       selector:
         entity:
           filter:
@@ -103,8 +106,11 @@ blueprint:
     state_gate:
       name: Zustand / zusätzliche Freigabe
       description: >-
-        Die bisherige ioBroker-Freigabe zustand. Sie wird nur berücksichtigt,
-        wenn Bypass nicht aktiv ist.
+        input_boolean für den extern abfragbaren Automatikzustand. Der
+        Blueprint schaltet ihn bei Beginn und Ende des gültigen Zeitfensters,
+        bei Änderungen des Ruhemodus sowie beim Beginn und Ende des
+        Putzfrau-Termins. Eine manuelle Änderung bleibt bis zum nächsten
+        automatischen Zustandsereignis bestehen.
       selector:
         entity:
           filter:
@@ -124,7 +130,7 @@ blueprint:
     normal_end_time:
       name: Endezeit Normalmodus
       description: >-
-        input_datetime-Helfer mit Uhrzeit. Bewegung darf im Normalmodus bis zu
+        input_datetime-Helfer mit Uhrzeit. Bewegung darf im Normalmodus vor
         dieser Uhrzeit schalten. Die Endezeit muss nach der Startzeit liegen.
       selector:
         entity:
@@ -144,8 +150,8 @@ blueprint:
     quiet_end_time:
       name: Endezeit Ruhemodus
       description: >-
-        input_datetime-Helfer mit Uhrzeit. Bewegung darf im Ruhemodus nur bis
-        zu dieser früheren Uhrzeit schalten. Die Endezeit muss nach der
+        input_datetime-Helfer mit Uhrzeit. Bewegung darf im Ruhemodus nur vor
+        dieser früheren Uhrzeit schalten. Die Endezeit muss nach der
         Startzeit liegen.
       selector:
         entity:
@@ -195,6 +201,22 @@ trigger:
     entity_id: !input cleaning_calendar
     to: "off"
 
+  - platform: time
+    id: normal_start_reached
+    at: !input normal_start_time
+
+  - platform: time
+    id: normal_end_reached
+    at: !input normal_end_time
+
+  - platform: time
+    id: quiet_start_reached
+    at: !input quiet_start_time
+
+  - platform: time
+    id: quiet_end_reached
+    at: !input quiet_end_time
+
   - platform: state
     id: quiet_started
     entity_id: !input children_calendar
@@ -205,6 +227,30 @@ trigger:
     entity_id: !input children_calendar
     to: "off"
 
+  - platform: state
+    id: quiet_mode_changed
+    entity_id: !input manual_quiet_mode
+
+  - platform: state
+    id: enabled_changed
+    entity_id: !input enabled
+
+  - platform: state
+    id: normal_start_changed
+    entity_id: !input normal_start_time
+
+  - platform: state
+    id: normal_end_changed
+    entity_id: !input normal_end_time
+
+  - platform: state
+    id: quiet_start_changed
+    entity_id: !input quiet_start_time
+
+  - platform: state
+    id: quiet_end_changed
+    entity_id: !input quiet_end_time
+
   - platform: homeassistant
     id: homeassistant_started
     event: start
@@ -214,6 +260,7 @@ variables:
   enabled_entity: !input enabled
   bypass_entity: !input bypass
   state_gate_entity: !input state_gate
+  cleaning_calendar_entity: !input cleaning_calendar
   quiet_mode_entity: !input manual_quiet_mode
   illuminance_entity: !input illuminance_sensor
   threshold_entity: !input illuminance_threshold
@@ -260,6 +307,64 @@ action:
               entity_id: !input manual_quiet_mode
 
   - choose:
+      - alias: Zustand während des Putzfrau-Termins deaktivieren
+        conditions:
+          - condition: template
+            value_template: >-
+              {{ trigger.id in [
+                'cleaning_started', 'homeassistant_started',
+                'cleaning_ended', 'quiet_started', 'quiet_ended',
+                'quiet_mode_changed', 'enabled_changed',
+                'normal_start_reached', 'normal_end_reached',
+                'quiet_start_reached', 'quiet_end_reached',
+                'normal_start_changed', 'normal_end_changed',
+                'quiet_start_changed', 'quiet_end_changed'
+              ] and is_state(cleaning_calendar_entity, 'on') }}
+        sequence:
+          - service: input_boolean.turn_off
+            target:
+              entity_id: !input state_gate
+
+      - alias: Zustand anhand des aktuellen Zeitfensters setzen
+        conditions:
+          - condition: template
+            value_template: >-
+              {{ trigger.id in [
+                'cleaning_started', 'cleaning_ended',
+                'homeassistant_started', 'quiet_started', 'quiet_ended',
+                'quiet_mode_changed', 'enabled_changed',
+                'normal_start_reached', 'normal_end_reached',
+                'quiet_start_reached', 'quiet_end_reached',
+                'normal_start_changed', 'normal_end_changed',
+                'quiet_start_changed', 'quiet_end_changed'
+              ] and not is_state(cleaning_calendar_entity, 'on') }}
+        sequence:
+          - choose:
+              - conditions:
+                  - condition: template
+                    value_template: >-
+                      {% set quiet_mode = is_state(quiet_mode_entity, 'on') %}
+                      {% set start_entity = quiet_start_time_entity
+                        if quiet_mode else normal_start_time_entity %}
+                      {% set cutoff_entity = quiet_end_time_entity
+                        if quiet_mode else normal_end_time_entity %}
+                      {% set start = states(start_entity) %}
+                      {% set cutoff = states(cutoff_entity) %}
+                      {{ is_state(enabled_entity, 'on') and
+                        start not in ['unknown', 'unavailable', ''] and
+                        cutoff not in ['unknown', 'unavailable', ''] and
+                        today_at(start) <= now() and
+                        today_at(cutoff) > now() }}
+                sequence:
+                  - service: input_boolean.turn_on
+                    target:
+                      entity_id: !input state_gate
+            default:
+              - service: input_boolean.turn_off
+                target:
+                  entity_id: !input state_gate
+
+  - choose:
       - alias: Putzfrau-Kalender beginnt
         conditions:
           - condition: trigger
@@ -303,6 +408,18 @@ action:
               - conditions:
                   - condition: template
                     value_template: "{{ motion_active }}"
+                  - condition: template
+                    value_template: >-
+                      {% set illuminance = states(illuminance_entity) %}
+                      {% set threshold = states(threshold_entity) %}
+                      {{ is_state(enabled_entity, 'on') and (
+                        is_state(bypass_entity, 'on') or (
+                          is_state(state_gate_entity, 'on') and
+                          illuminance not in ['unknown', 'unavailable', ''] and
+                          threshold not in ['unknown', 'unavailable', ''] and
+                          illuminance | float(999999) <= threshold | float(-1)
+                        )
+                      ) }}
                 sequence:
                   - service: light.turn_on
                     target:
@@ -327,24 +444,13 @@ action:
             state: "off"
           - condition: template
             value_template: >-
-              {% set quiet_mode = is_state(quiet_mode_entity, 'on') %}
-              {% set start_entity = quiet_start_time_entity
-                if quiet_mode else normal_start_time_entity %}
-              {% set cutoff_entity = quiet_end_time_entity
-                if quiet_mode else normal_end_time_entity %}
-              {% set start = states(start_entity) %}
-              {% set cutoff = states(cutoff_entity) %}
               {% set illuminance = states(illuminance_entity) %}
               {% set threshold = states(threshold_entity) %}
               {{ is_state(enabled_entity, 'on') and (
                 is_state(bypass_entity, 'on') or (
                   is_state(state_gate_entity, 'on') and
-                  start not in ['unknown', 'unavailable', ''] and
-                  cutoff not in ['unknown', 'unavailable', ''] and
                   illuminance not in ['unknown', 'unavailable', ''] and
                   threshold not in ['unknown', 'unavailable', ''] and
-                  today_at(start) <= now() and
-                  today_at(cutoff) >= now() and
                   illuminance | float(999999) <= threshold | float(-1)
                 )
               ) }}
@@ -368,25 +474,14 @@ action:
               - conditions:
                   - condition: template
                     value_template: >-
-                      {% set quiet_mode = is_state(quiet_mode_entity, 'on') %}
-                      {% set start_entity = quiet_start_time_entity
-                        if quiet_mode else normal_start_time_entity %}
-                      {% set cutoff_entity = quiet_end_time_entity
-                        if quiet_mode else normal_end_time_entity %}
-                      {% set start = states(start_entity) %}
-                      {% set cutoff = states(cutoff_entity) %}
                       {% set illuminance = states(illuminance_entity) %}
                       {% set threshold = states(threshold_entity) %}
                       {{ is_state(motion_marker_entity, 'on') or (
                         is_state(enabled_entity, 'on') and (
                           is_state(bypass_entity, 'on') or (
                             is_state(state_gate_entity, 'on') and
-                            start not in ['unknown', 'unavailable', ''] and
-                            cutoff not in ['unknown', 'unavailable', ''] and
                             illuminance not in ['unknown', 'unavailable', ''] and
                             threshold not in ['unknown', 'unavailable', ''] and
-                            today_at(start) <= now() and
-                            today_at(cutoff) >= now() and
                             illuminance | float(999999) <= threshold | float(-1)
                           )
                         )
