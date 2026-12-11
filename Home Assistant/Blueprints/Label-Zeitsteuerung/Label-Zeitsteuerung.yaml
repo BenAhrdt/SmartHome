@@ -129,9 +129,9 @@ blueprint:
         use_date_bypass:
           name: Datums-Bypass verwenden
           description: >-
-            Wenn aktiviert, ignoriert der ausgewählte Bypass-Helfer das
-            Datumsfenster sowohl für automatische Ein- als auch Ausschaltungen.
-            Die Hauptfreigabe sowie die konfigurierten Ein- und Ausschaltbedingungen
+            Wenn aktiviert, erlaubt der ausgewählte Bypass-Helfer automatische
+            Ein- und Ausschaltungen außerhalb des Datumsfensters. Die
+            Hauptfreigabe sowie die konfigurierten Ein- und Ausschaltbedingungen
             bleiben wirksam. Standardmäßig aktiviert, damit bestehende
             Blueprint-Konfigurationen ihr bisheriges Verhalten behalten.
           default: true
@@ -350,11 +350,6 @@ blueprint:
                               enable_second: true
                               enable_millisecond: false
 
-trigger_variables:
-  _date_window_enabled: !input use_date_window
-  _date_bypass_enabled: !input use_date_bypass
-  _bypass_entity: !input bypass_helper
-
 trigger:
   - platform: time_pattern
     id: schedule_tick
@@ -369,16 +364,6 @@ trigger:
   - platform: state
     id: active_helper_changed
     entity_id: !input active_helper
-
-  - platform: template
-    id: bypass_helper_changed
-    value_template: >-
-      {{ _date_window_enabled and _date_bypass_enabled and
-         _bypass_entity and is_state(_bypass_entity, 'off') }}
-
-  - platform: time
-    id: date_boundary
-    at: "00:00:00"
 
   - platform: homeassistant
     id: homeassistant_started
@@ -481,10 +466,13 @@ variables:
       {% endif %}
     {% endif %}
 
+  date_actions_allowed: >-
+    {{ not date_window_enabled or date_allowed | bool(false) or
+       (date_bypass_enabled and is_state(bypass_entity, 'on')) }}
+
   release_allowed: >-
     {{ is_state(active_entity, 'on') and
-       (not date_window_enabled or date_allowed | bool(false) or
-        (date_bypass_enabled and is_state(bypass_entity, 'on'))) }}
+       date_actions_allowed | bool(false) }}
 
   due_scenarios: >-
     {% set ns = namespace(on=false, off=false, next_off_timestamp=none) %}
@@ -649,32 +637,13 @@ action:
       - alias: Freigabe entzogen
         conditions:
           - condition: trigger
-            id:
-              - active_helper_changed
-              - bypass_helper_changed
+            id: active_helper_changed
           - condition: template
             value_template: "{{ off_conditions_enabled }}"
           - condition: template
-            value_template: "{{ not (release_allowed | bool(false)) }}"
-        sequence:
-          - service: homeassistant.turn_off
-            target:
-              entity_id: !input state_helper
-          - repeat:
-              for_each: "{{ label_entities(target_label_id) }}"
-              sequence:
-                - service: homeassistant.turn_off
-                  target:
-                    entity_id: "{{ repeat.item }}"
-
-      - alias: Datumsfenster endet
-        conditions:
-          - condition: trigger
-            id: date_boundary
-          - condition: template
-            value_template: "{{ off_conditions_enabled }}"
-          - condition: template
-            value_template: "{{ not (release_allowed | bool(false)) }}"
+            value_template: >-
+              {{ date_actions_allowed | bool(false) and
+                 not (release_allowed | bool(false)) }}
         sequence:
           - service: homeassistant.turn_off
             target:
@@ -695,7 +664,8 @@ action:
               - conditions:
                   - condition: template
                     value_template: >-
-                      {{ off_conditions_enabled and
+                      {{ date_actions_allowed | bool(false) and
+                         off_conditions_enabled and
                          not (release_allowed | bool(false)) }}
                 sequence:
                   - service: homeassistant.turn_off
@@ -708,9 +678,10 @@ action:
                           target:
                             entity_id: "{{ repeat.item }}"
               - conditions:
-                  - condition: state
-                    entity_id: !input state_helper
-                    state: "on"
+                  - condition: template
+                    value_template: >-
+                      {{ date_actions_allowed | bool(false) and
+                         is_state(state_entity, 'on') }}
                 sequence:
                   - repeat:
                       for_each: "{{ label_entities(target_label_id) }}"
@@ -718,13 +689,17 @@ action:
                         - service: homeassistant.turn_on
                           target:
                             entity_id: "{{ repeat.item }}"
-            default:
-              - repeat:
-                  for_each: "{{ label_entities(target_label_id) }}"
-                  sequence:
-                    - service: homeassistant.turn_off
-                      target:
-                        entity_id: "{{ repeat.item }}"
+              - conditions:
+                  - condition: template
+                    value_template: "{{ date_actions_allowed | bool(false) }}"
+                sequence:
+                  - repeat:
+                      for_each: "{{ label_entities(target_label_id) }}"
+                      sequence:
+                        - service: homeassistant.turn_off
+                          target:
+                            entity_id: "{{ repeat.item }}"
+            default: []
 
   - if:
       - condition: trigger
@@ -751,6 +726,7 @@ action:
       - condition: template
         value_template: >-
           {{ off_conditions_enabled and
+             date_actions_allowed | bool(false) and
              due_scenarios.get('off', false) | bool(false) }}
     then:
       - service: homeassistant.turn_off

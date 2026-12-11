@@ -7,14 +7,14 @@ Label versehen sind.
 
 Voraussetzung ist Home Assistant 2026.11 oder neuer.
 
-[![Blueprint in Home Assistant importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FBenAhrdt%2FSmartHome%2Fblob%2Fmain%2FHome%2520Assistant%2FBlueprints%2FLabel-Zeitsteuerung.yaml)
+[![Blueprint in Home Assistant importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FBenAhrdt%2FSmartHome%2Fblob%2Fmain%2FHome%2520Assistant%2FBlueprints%2FLabel-Zeitsteuerung%2FLabel-Zeitsteuerung.yaml)
 
 ## Grundprinzip
 
 - `Hauptfreigabe` muss für automatische Einschaltungen aktiv sein.
-- Das Datumsfenster kann optional mit einem `Datums-Bypass`-Helfer übersteuert
-  werden. Der Bypass ignoriert das Datumsfenster sowohl für automatische Ein-
-  als auch Ausschaltungen.
+- Wenn das Datumsfenster aktiv ist, werden automatische Ein- und Ausschaltungen
+  nur innerhalb des Fensters ausgeführt. Ein aktivierter `Datums-Bypass`-Helfer
+  erlaubt beide Richtungen auch außerhalb des Fensters.
 - Einschalt- und Ausschaltbedingungen können unabhängig voneinander komplett
   aktiviert oder deaktiviert werden.
 - Die Mindest-Einschaltzeit verhindert standardmäßig eine Einschaltung, wenn
@@ -30,11 +30,12 @@ Voraussetzung ist Home Assistant 2026.11 oder neuer.
   15.11. bis 15.01. funktionieren automatisch.
 - Der Zustand-Helfer ist ein `input_boolean`. Eine manuelle Änderung wird
   unmittelbar auf das Ziel-Label übertragen.
-- Wenn Ausschaltbedingungen aktiviert sind, schalten sie immer aus, auch wenn
-  die Freigabe inzwischen entzogen wurde.
-- Ausschaltzeitpunkte werden nachgeholt, wenn der Minutenlauf den exakten
-  Zeitpunkt verpasst hat und der Zustand-Helfer bereits vorher eingeschaltet
-  war. Eine manuelle Einschaltung nach dem Ausschaltzeitpunkt bleibt wirksam.
+- Innerhalb des gültigen Zeitraums schalten aktivierte Ausschaltbedingungen auch
+  aus, wenn die Hauptfreigabe inzwischen entzogen wurde.
+- Ausschaltzeitpunkte werden innerhalb des gültigen Zeitraums nachgeholt, wenn
+  der Minutenlauf den exakten Zeitpunkt verpasst hat und der Zustand-Helfer
+  bereits vorher eingeschaltet war. Eine manuelle Einschaltung nach dem
+  Ausschaltzeitpunkt bleibt wirksam.
 
 ## Schaltmöglichkeiten
 
