@@ -31,7 +31,6 @@ blueprint:
 
     exclusion_rules:
       name: Zeitabhängige Label-Ausnahmen
-      icon: mdi:label-off
       description: >-
         Entitäten mit einem Ausnahme-Label werden während dessen Datumsfensters
         nicht durch dieses Blueprint geschaltet. Die übrigen Entitäten des
