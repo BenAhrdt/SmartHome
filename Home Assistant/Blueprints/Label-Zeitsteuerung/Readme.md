@@ -28,6 +28,10 @@ Voraussetzung ist Home Assistant 2026.11 oder neuer.
 - Bei aktivem Datumsfenster werden nur Monat und Tag der beiden
   `input_datetime`-Helfer ausgewertet. Jahresübergreifende Bereiche wie
   15.11. bis 15.01. funktionieren automatisch.
+- Über `Zeitabhängige Label-Ausnahmen` können Entitäten während eines eigenen
+  Datumsfensters aus der Zielmenge ausgenommen werden. Das Ziel-Label bleibt
+  dabei unverändert; nur die Entitäten, die zusätzlich ein gerade aktives
+  Ausnahme-Label tragen, werden übersprungen. Mehrere Ausnahmen sind möglich.
 - Der Zustand-Helfer ist ein `input_boolean`. Eine manuelle Änderung wird
   unmittelbar auf das Ziel-Label übertragen.
 - Innerhalb des gültigen Zeitraums schalten aktivierte Ausschaltbedingungen auch
@@ -68,3 +72,18 @@ Zeilen angelegt:
 
 Mit einer Mindest-Einschaltzeit von 10 Minuten wird um 05:00 Uhr nicht
 eingeschaltet, wenn „Ende Sonnenaufgang“ bereits um 05:09 Uhr eintritt.
+
+## Beispiel für eine Label-Ausnahme
+
+Eine Automation für `Indirekte Beleuchtung` kann weiterhin alle Entitäten mit
+diesem Ziel-Label schalten. Zusätzlich wird unter `Zeitabhängige
+Label-Ausnahmen` eine Regel angelegt:
+
+- Ausnahme-Label: `Weihnachtsbeleuchtung`
+- Startdatum: `15.11.`
+- Enddatum: `15.01.`
+
+Während dieses Zeitraums werden überlappende Entitäten von der indirekten
+Automation ausgelassen. Andere Entitäten mit `Indirekte Beleuchtung` werden
+weiterhin ein- und ausgeschaltet. Außerhalb des Zeitraums werden wieder alle
+Entitäten des Ziel-Labels geschaltet.

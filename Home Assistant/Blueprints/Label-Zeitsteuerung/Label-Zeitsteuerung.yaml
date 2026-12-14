@@ -6,6 +6,8 @@ blueprint:
     Uhrzeit oder eine Astro-Funktion mit Verschiebung sein. Je nach Auswahl
     werden nur die passenden Eingabefelder angezeigt. Eine Änderung des
     Zustand-Helfers schaltet alle Entitäten mit dem gewählten Label.
+    Optional können Entitäten über zeitabhängige Label-Ausnahmen ausgenommen
+    werden. Mehrere Ausnahmen können gleichzeitig aktiv sein.
 
     Die verfügbaren Astro-Zeitpunkte sind Sonnenaufgang, Ende Sonnenaufgang,
     Beginn Sonnenuntergang, Sonnenuntergang, Dawn, Dusk, solarer Mittag und
@@ -26,6 +28,52 @@ blueprint:
         homeassistant.turn_on und homeassistant.turn_off unterstützen.
       selector:
         label:
+
+    exclusion_rules:
+      name: Zeitabhängige Label-Ausnahmen
+      icon: mdi:label-off
+      description: >-
+        Entitäten mit einem Ausnahme-Label werden während dessen Datumsfensters
+        nicht durch dieses Blueprint geschaltet. Die übrigen Entitäten des
+        Ziel-Labels werden weiterhin geschaltet. Mehrere Ausnahmen können
+        gleichzeitig angelegt werden. Eine Ausnahme über den Jahreswechsel,
+        beispielsweise 15.11. bis 15.01., wird unterstützt.
+      default: []
+      selector:
+        object:
+          multiple: true
+          label_field: name
+          fields:
+            name:
+              label: Bezeichnung
+              required: false
+              selector:
+                text: {}
+            enabled:
+              label: Aktiv
+              required: false
+              default: true
+              selector:
+                boolean:
+            label:
+              label: Ausnahme-Label
+              required: true
+              selector:
+                label: {}
+            start_date:
+              label: Startdatum
+              required: true
+              selector:
+                entity:
+                  filter:
+                    - domain: input_datetime
+            end_date:
+              label: Enddatum
+              required: true
+              selector:
+                entity:
+                  filter:
+                    - domain: input_datetime
 
     state_helper:
       name: Zustand-Helfer
@@ -371,6 +419,7 @@ trigger:
 
 variables:
   target_label_id: !input target_label
+  exclusion_rules: !input exclusion_rules
   state_entity: !input state_helper
   active_entity: !input active_helper
   bypass_entity: !input bypass_helper
@@ -383,6 +432,52 @@ variables:
   end_date_entity: !input end_date
   on_scenarios: !input on_scenarios
   off_scenarios: !input off_scenarios
+
+  active_exclusion_labels: >-
+    {% set ns = namespace(labels=[]) %}
+    {% set today = now().strftime('%m-%d') %}
+    {% for rule in exclusion_rules | default([]) %}
+      {% set label_id = rule.get('label', '') | string %}
+      {% set start_entity = rule.get('start_date', '') | string %}
+      {% set end_entity = rule.get('end_date', '') | string %}
+      {% if rule.get('enabled', true) | bool(true) and label_id and
+            start_entity and end_entity %}
+        {% set start = states(start_entity) %}
+        {% set end = states(end_entity) %}
+        {% if start not in ['unknown', 'unavailable', ''] and
+              end not in ['unknown', 'unavailable', ''] %}
+          {% set start_md = start[5:10] %}
+          {% set end_md = end[5:10] %}
+          {% if start_md == end_md %}
+            {% set active = today == start_md %}
+          {% elif start_md < end_md %}
+            {% set active = start_md <= today <= end_md %}
+          {% else %}
+            {% set active = today >= start_md or today <= end_md %}
+          {% endif %}
+          {% if active %}
+            {% set ns.labels = ns.labels + [label_id] %}
+          {% endif %}
+        {% endif %}
+      {% endif %}
+    {% endfor %}
+    {{ ns.labels | unique | list }}
+
+  target_entities: >-
+    {% set ns = namespace(entities=[]) %}
+    {% for entity_id in label_entities(target_label_id) %}
+      {% set entity_labels = labels(entity_id) %}
+      {% set entity_device_id = device_id(entity_id) %}
+      {% if entity_device_id %}
+        {% set entity_labels = entity_labels + labels(entity_device_id) %}
+      {% endif %}
+      {% set excluded = entity_labels |
+        select('in', active_exclusion_labels) | list %}
+      {% if not excluded %}
+        {% set ns.entities = ns.entities + [entity_id] %}
+      {% endif %}
+    {% endfor %}
+    {{ ns.entities | unique | list }}
 
   derived_astro_events: >-
     {% set rad = pi / 180 %}
@@ -612,7 +707,7 @@ action:
                  trigger.event.data.new_state.state == 'on' }}
         sequence:
           - repeat:
-              for_each: "{{ label_entities(target_label_id) }}"
+              for_each: "{{ target_entities }}"
               sequence:
                 - service: homeassistant.turn_on
                   target:
@@ -628,7 +723,7 @@ action:
                  trigger.event.data.new_state.state == 'off' }}
         sequence:
           - repeat:
-              for_each: "{{ label_entities(target_label_id) }}"
+              for_each: "{{ target_entities }}"
               sequence:
                 - service: homeassistant.turn_off
                   target:
@@ -649,7 +744,7 @@ action:
             target:
               entity_id: !input state_helper
           - repeat:
-              for_each: "{{ label_entities(target_label_id) }}"
+              for_each: "{{ target_entities }}"
               sequence:
                 - service: homeassistant.turn_off
                   target:
@@ -672,7 +767,7 @@ action:
                     target:
                       entity_id: !input state_helper
                   - repeat:
-                      for_each: "{{ label_entities(target_label_id) }}"
+                      for_each: "{{ target_entities }}"
                       sequence:
                         - service: homeassistant.turn_off
                           target:
@@ -684,7 +779,7 @@ action:
                          is_state(state_entity, 'on') }}
                 sequence:
                   - repeat:
-                      for_each: "{{ label_entities(target_label_id) }}"
+                      for_each: "{{ target_entities }}"
                       sequence:
                         - service: homeassistant.turn_on
                           target:
@@ -694,7 +789,7 @@ action:
                     value_template: "{{ date_actions_allowed | bool(false) }}"
                 sequence:
                   - repeat:
-                      for_each: "{{ label_entities(target_label_id) }}"
+                      for_each: "{{ target_entities }}"
                       sequence:
                         - service: homeassistant.turn_off
                           target:
@@ -714,7 +809,7 @@ action:
         target:
           entity_id: !input state_helper
       - repeat:
-          for_each: "{{ label_entities(target_label_id) }}"
+          for_each: "{{ target_entities }}"
           sequence:
             - service: homeassistant.turn_on
               target:
@@ -733,7 +828,7 @@ action:
         target:
           entity_id: !input state_helper
       - repeat:
-          for_each: "{{ label_entities(target_label_id) }}"
+          for_each: "{{ target_entities }}"
           sequence:
             - service: homeassistant.turn_off
               target:
