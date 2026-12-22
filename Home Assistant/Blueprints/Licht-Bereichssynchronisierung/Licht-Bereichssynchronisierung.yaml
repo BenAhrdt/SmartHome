@@ -1,0 +1,128 @@
+blueprint:
+  name: Licht - Bereichssynchronisierung
+  description: >-
+    Synchronisiert ein Quelllicht mit allen Lichtern eines Home-Assistant-
+    Bereichs. Ein-/Ausschalten, Helligkeit und Farbtemperatur werden
+    weitergegeben. Das Quelllicht wird aus dem Ziel ausgeschlossen, damit
+    keine Rückkopplung entsteht.
+  domain: automation
+  author: home-assistant-automations
+  homeassistant:
+    min_version: "2024.6.0"
+  input:
+    source_light:
+      name: Quelllicht
+      description: >-
+        Dieses Licht löst die Synchronisierung aus. Es muss eine light-
+        Entität sein und sollte Helligkeit beziehungsweise Farbtemperatur
+        bereitstellen.
+      selector:
+        entity:
+          filter:
+            - domain: light
+
+    target_area:
+      name: Zielbereich
+      description: >-
+        Alle Lichter dieses Bereichs erhalten den Zustand des Quelllichts.
+      selector:
+        area:
+
+trigger:
+  - platform: state
+    entity_id: !input source_light
+
+variables:
+  source_light_entity: !input source_light
+  source_color_temp_kelvin: >-
+    {% set kelvin = state_attr(source_light_entity, 'color_temp_kelvin') %}
+    {% set mired = state_attr(source_light_entity, 'color_temp') %}
+    {% if kelvin is not none %}
+      {{ kelvin | int }}
+    {% elif mired is not none and mired | float(0) > 0 %}
+      {{ (1000000 / (mired | float)) | round(0) | int }}
+    {% endif %}
+
+condition:
+  - condition: template
+    value_template: >-
+      {{ trigger.to_state is not none and
+         trigger.to_state.state in ['on', 'off'] }}
+
+mode: restart
+
+action:
+  - choose:
+      - alias: Quelllicht ausschalten
+        conditions:
+          - condition: state
+            entity_id: !input source_light
+            state: "off"
+        sequence:
+          - action: light.turn_off
+            target:
+              area_id: !input target_area
+              exclude:
+                entity_id: !input source_light
+
+      - alias: Quelllicht einschalten und Eigenschaften übertragen
+        conditions:
+          - condition: state
+            entity_id: !input source_light
+            state: "on"
+        sequence:
+          - choose:
+              - alias: Helligkeit und Farbtemperatur übertragen
+                conditions:
+                  - condition: template
+                    value_template: >-
+                      {{ state_attr(source_light_entity, 'brightness') is not none and
+                         source_color_temp_kelvin is not none and
+                         source_color_temp_kelvin | string | trim != '' }}
+                sequence:
+                  - action: light.turn_on
+                    target:
+                      area_id: !input target_area
+                      exclude:
+                        entity_id: !input source_light
+                    data:
+                      brightness: >-
+                        {{ state_attr(source_light_entity, 'brightness') | int }}
+                      color_temp_kelvin: "{{ source_color_temp_kelvin | int }}"
+
+              - alias: Nur Helligkeit übertragen
+                conditions:
+                  - condition: template
+                    value_template: >-
+                      {{ state_attr(source_light_entity, 'brightness') is not none }}
+                sequence:
+                  - action: light.turn_on
+                    target:
+                      area_id: !input target_area
+                      exclude:
+                        entity_id: !input source_light
+                    data:
+                      brightness: >-
+                        {{ state_attr(source_light_entity, 'brightness') | int }}
+
+              - alias: Nur Farbtemperatur übertragen
+                conditions:
+                  - condition: template
+                    value_template: >-
+                      {{ source_color_temp_kelvin is not none and
+                         source_color_temp_kelvin | string | trim != '' }}
+                sequence:
+                  - action: light.turn_on
+                    target:
+                      area_id: !input target_area
+                      exclude:
+                        entity_id: !input source_light
+                    data:
+                      color_temp_kelvin: "{{ source_color_temp_kelvin | int }}"
+
+            default:
+              - action: light.turn_on
+                target:
+                  area_id: !input target_area
+                  exclude:
+                    entity_id: !input source_light
