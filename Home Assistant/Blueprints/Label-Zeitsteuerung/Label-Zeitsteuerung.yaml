@@ -3,9 +3,10 @@ blueprint:
   description: >-
     Schaltet einen Zustand-Helfer nach beliebig vielen wiederholbaren
     Einschalt- und Ausschaltbedingungen. Jede Bedingung kann eine feste
-    Uhrzeit oder eine Astro-Funktion mit Verschiebung sein. Je nach Auswahl
-    werden nur die passenden Eingabefelder angezeigt. Eine Änderung des
-    Zustand-Helfers schaltet alle Entitäten mit dem gewählten Label.
+    Uhrzeit oder eine Astro-Funktion mit Verschiebung sowie gültige
+    Wochentage festlegen. Je nach Auswahl werden nur die passenden
+    Eingabefelder angezeigt. Eine Änderung des Zustand-Helfers schaltet alle
+    Entitäten mit dem gewählten Label.
     Optional können Entitäten über zeitabhängige Label-Ausnahmen ausgenommen
     werden. Mehrere Ausnahmen können gleichzeitig aktiv sein.
 
@@ -210,8 +211,10 @@ blueprint:
           name: Einschalt-Szenarien
           description: >-
             Beliebig viele Szenarien hinzufügen. Alle aktiven Einträge werden
-            als ODER behandelt. Je nach Auslöser werden nur die dafür
-            benötigten Felder angezeigt.
+            als ODER behandelt. Je Szenario können gültige Wochentage
+            ausgewählt werden. Die Auslöserauswahl ist nach Tagesverlauf
+            sortiert; je nach Auslöser wird nur das passende Eingabefeld
+            angezeigt.
           default: []
           selector:
             object:
@@ -230,7 +233,7 @@ blueprint:
                   selector:
                     boolean:
                 trigger:
-                  label: Auslöser (Zeit oder Versatz)
+                  label: Auslöser
                   required: true
                   default:
                     active_choice: Feste Uhrzeit
@@ -241,13 +244,6 @@ blueprint:
                         Feste Uhrzeit:
                           selector:
                             time: {}
-                        Solare Mitternacht:
-                          selector:
-                            duration:
-                              mode: offset
-                              enable_day: false
-                              enable_second: true
-                              enable_millisecond: false
                         Morgendämmerung (Dawn):
                           selector:
                             duration:
@@ -297,6 +293,43 @@ blueprint:
                               enable_day: false
                               enable_second: true
                               enable_millisecond: false
+                        Solare Mitternacht:
+                          selector:
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
+                weekdays:
+                  label: Gültige Wochentage
+                  required: false
+                  default:
+                    - mon
+                    - tue
+                    - wed
+                    - thu
+                    - fri
+                    - sat
+                    - sun
+                  selector:
+                    select:
+                      mode: list
+                      multiple: true
+                      options:
+                        - label: Montag
+                          value: mon
+                        - label: Dienstag
+                          value: tue
+                        - label: Mittwoch
+                          value: wed
+                        - label: Donnerstag
+                          value: thu
+                        - label: Freitag
+                          value: fri
+                        - label: Samstag
+                          value: sat
+                        - label: Sonntag
+                          value: sun
 
     off_schedule:
       name: Ausschaltbedingungen
@@ -309,8 +342,10 @@ blueprint:
           name: Ausschalt-Szenarien
           description: >-
             Beliebig viele Szenarien hinzufügen. Alle aktiven Einträge werden
-            als ODER behandelt. Je nach Auslöser werden nur die dafür
-            benötigten Felder angezeigt.
+            als ODER behandelt. Je Szenario können gültige Wochentage
+            ausgewählt werden. Die Auslöserauswahl ist nach Tagesverlauf
+            sortiert; je nach Auslöser wird nur das passende Eingabefeld
+            angezeigt.
           default: []
           selector:
             object:
@@ -329,7 +364,7 @@ blueprint:
                   selector:
                     boolean:
                 trigger:
-                  label: Auslöser (Zeit oder Versatz)
+                  label: Auslöser
                   required: true
                   default:
                     active_choice: Feste Uhrzeit
@@ -340,13 +375,6 @@ blueprint:
                         Feste Uhrzeit:
                           selector:
                             time: {}
-                        Solare Mitternacht:
-                          selector:
-                            duration:
-                              mode: offset
-                              enable_day: false
-                              enable_second: true
-                              enable_millisecond: false
                         Morgendämmerung (Dawn):
                           selector:
                             duration:
@@ -396,6 +424,43 @@ blueprint:
                               enable_day: false
                               enable_second: true
                               enable_millisecond: false
+                        Solare Mitternacht:
+                          selector:
+                            duration:
+                              mode: offset
+                              enable_day: false
+                              enable_second: true
+                              enable_millisecond: false
+                weekdays:
+                  label: Gültige Wochentage
+                  required: false
+                  default:
+                    - mon
+                    - tue
+                    - wed
+                    - thu
+                    - fri
+                    - sat
+                    - sun
+                  selector:
+                    select:
+                      mode: list
+                      multiple: true
+                      options:
+                        - label: Montag
+                          value: mon
+                        - label: Dienstag
+                          value: tue
+                        - label: Mittwoch
+                          value: wed
+                        - label: Donnerstag
+                          value: thu
+                        - label: Freitag
+                          value: fri
+                        - label: Samstag
+                          value: sat
+                        - label: Sonntag
+                          value: sun
 
 trigger:
   - platform: time_pattern
@@ -573,6 +638,7 @@ variables:
     {% set now_value = now() %}
     {% set now_timestamp = as_timestamp(now_value) %}
     {% set now_minute = now_value.strftime('%Y-%m-%d %H:%M') %}
+    {% set all_weekdays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] %}
     {% set minimum_on_duration = minimum_on_duration or {} %}
     {% set minimum_on_seconds = (
       (minimum_on_duration.get('days', 0) | int(0)) * 86400 +
@@ -589,6 +655,14 @@ variables:
       {% for scenario in scenario_list | default([]) %}
         {% set due = false %}
         {% set scheduled_timestamp = none %}
+        {% set weekday_allowed = false %}
+        {# Alte Szenarien ohne das neue Feld gelten weiterhin an allen Tagen. #}
+        {% set configured_weekdays = scenario.get('weekdays', all_weekdays) %}
+        {% if configured_weekdays is none %}
+          {% set configured_weekdays = [] %}
+        {% elif configured_weekdays is string %}
+          {% set configured_weekdays = [configured_weekdays] %}
+        {% endif %}
         {% if scenario.get('enabled', true) | bool(true) %}
           {% set trigger = scenario.get('trigger', {}) or {} %}
           {% if trigger %}
@@ -652,7 +726,13 @@ variables:
             {% endif %}
           {% endif %}
         {% endif %}
-        {% if direction == 'off' and scheduled_timestamp is not none and
+        {% if scheduled_timestamp is not none %}
+          {# Der Wochentag gilt für den lokalen Zeitpunkt inklusive Versatz. #}
+          {% set scheduled_local = as_local(as_datetime(scheduled_timestamp)) %}
+          {% set weekday_code = all_weekdays[scheduled_local.weekday()] %}
+          {% set weekday_allowed = weekday_code in configured_weekdays %}
+        {% endif %}
+        {% if weekday_allowed and direction == 'off' and scheduled_timestamp is not none and
               scheduled_timestamp >= now_timestamp %}
           {% if ns.next_off_timestamp is none or
                 scheduled_timestamp < ns.next_off_timestamp %}
@@ -668,12 +748,14 @@ variables:
         #}
         {% set off_eligible = (
           direction == 'off' and
+          weekday_allowed and
           scheduled_timestamp is not none and
           is_state(state_entity, 'on') and
           as_timestamp(states[state_entity].last_changed, 0) <= scheduled_timestamp
         ) %}
         {% set off_catch_up = off_eligible and scheduled_timestamp <= now_timestamp %}
-        {% set effective_due = due and (direction != 'off' or off_eligible) %}
+        {% set effective_due = weekday_allowed and due and
+          (direction != 'off' or off_eligible) %}
         {% if effective_due or off_catch_up %}
           {% if direction == 'on' %}
             {% set ns.on = true %}

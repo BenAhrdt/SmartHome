@@ -17,6 +17,9 @@ Voraussetzung ist Home Assistant 2026.11 oder neuer.
   erlaubt beide Richtungen auch außerhalb des Fensters.
 - Einschalt- und Ausschaltbedingungen können unabhängig voneinander komplett
   aktiviert oder deaktiviert werden.
+- Jede Ein- und Ausschaltbedingung kann auf beliebige Wochentage begrenzt
+  werden. Fehlt das Wochentagsfeld in einer älteren Automation, gilt die
+  Bedingung weiterhin an allen sieben Tagen.
 - Die Mindest-Einschaltzeit verhindert standardmäßig eine Einschaltung, wenn
   die nächste aktive Ausschaltbedingung innerhalb von 10 Minuten liegt. Der
   Wert kann geändert oder mit 0 Sekunden deaktiviert werden.
@@ -44,9 +47,14 @@ Voraussetzung ist Home Assistant 2026.11 oder neuer.
 ## Schaltmöglichkeiten
 
 Einschalt- und Ausschaltbedingungen werden jeweils als beliebig erweiterbare
-Liste angelegt. In jeder Zeile wird ein Auslöser ausgewählt. Bei „Feste
-Uhrzeit“ erscheint nur die Uhrzeit; bei einem Astro-Auslöser erscheint nur die
-Verschiebung. Nicht passende Felder werden ausgeblendet.
+Liste angelegt. In jeder Zeile werden die gültigen Wochentage und ein Auslöser
+ausgewählt. Bei „Feste Uhrzeit“ erscheint nur die Uhrzeit; bei einem
+Astro-Auslöser erscheint nur die Verschiebung. Die Astro-Auslöser sind in der
+Auswahl nach Tagesverlauf sortiert. Nicht passende Felder werden ausgeblendet.
+
+Der Wochentag bezieht sich auf den lokalen Kalendertag des tatsächlichen
+Schaltzeitpunkts, bei Astro-Auslösern also einschließlich des eingestellten
+Versatzes.
 
 Die einzelnen Einträge innerhalb eines Bereichs wirken als ODER-Verknüpfung.
 Es reicht also beispielsweise Sonnenuntergang **oder** 05:00 Uhr, um den
